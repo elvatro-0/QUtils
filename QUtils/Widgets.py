@@ -87,10 +87,6 @@ from .Storage import *
 __author__ = "Roxanne Minerals"
 __version__ = 1.1
 
-
-class FeedbackWidget:
-    pass
-
 #========================================================================================================#
 #------------------------------------------------Widgets-------------------------------------------------#
 #===============================================>      <=================================================#
@@ -600,12 +596,12 @@ class FeedbackWidget(QWidget):
         self.loading.hide()
         self.iswrap = True
         self._widget = self
-        bottom = QHBoxLayout()
+        self.bottom = QHBoxLayout()
         self._bottom = QHBoxLayout()
-        bottom.addWidget(self.elapsedappendbutton)
-        bottom.addWidget(self.linenumberappendbutton)
-        bottom.addWidget(self.bar, 1)
-        bottom.addWidget(self.cancelButton)
+        self.bottom.addWidget(self.elapsedappendbutton)
+        self.bottom.addWidget(self.linenumberappendbutton)
+        self.bottom.addWidget(self.bar, 1)
+        self.bottom.addWidget(self.cancelButton)
         self._bottom.addWidget(self.savelog)
         self._bottom.addWidget(self.copytext)
         self._bottom.addWidget(self.clearlog)
@@ -622,7 +618,7 @@ class FeedbackWidget(QWidget):
         self.elapsedappend.hide()
         self.linenumberappend.hide()
         page.addLayout(self.logpage)
-        page.addLayout(bottom)
+        page.addLayout(self.bottom)
         page.addLayout(self._bottom)
         if withtabs:
             self.tabs = QTabWidget()
@@ -860,7 +856,7 @@ class FeedbackWidget(QWidget):
             if sip.isdeleted(startend): continue
             startend.close()
             startend.deleteLater()
-    def _settostartendbuffers(self, instance: FeedbackWidget):
+    def _settostartendbuffers(self, instance):
         self.toendbuffer = instance.toendbuffer
         self.tostartbuffer = instance.tostartbuffer
         self.tostartendwidget = instance.tostartendwidget

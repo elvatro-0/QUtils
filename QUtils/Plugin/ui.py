@@ -3,9 +3,9 @@ from qgis.core import Qgis, QgsRasterLayer, QgsSettings, QgsProcessingContext, Q
 from qgis.PyQt.QtWidgets import QAction, QFormLayout, QCheckBox, QTabBar, QComboBox
 
 from QUtils import QUtilsIcon
-from QUtils.Widgets import *
 from QUtils.Console import Feedback, createContextAndFeedback
-from QUtils.Processing import RasterProcessing, VectorProcessing, FeatureProcessing
+from QUtils.Processing import RasterProcessing, VectorProcessing
+from QUtils.Widgets import *
 
 __author__ = "Roxanne Minerals"
 __version__ = 1.1
@@ -188,7 +188,7 @@ class CrossSectionWidget(rasterParmeterWidget):
         self.autoformat = QHBoxLayout()
         buttonsize = QSize(int(self.size().width() * 0.035), int(self.size().width() * 0.035))
         self.autoformat_button = PushButton(buttonsize, icon=QgsApplication.getThemeIcon("/mActionElevationProfile.svg"), tooltip="Auto Scale (set 1:1)")
-        self.autoformat_button.pressed.connect(self._autoFormat)
+        self.autoformat_button.clicked.connect(self._autoFormat)
         self.resolution = SpinBox(2, 1, 999999)
         self.resolution.setDecimals(0)
         self.resolution.setToolTip("Size of each Step (map units)")
