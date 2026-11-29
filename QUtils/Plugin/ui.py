@@ -3,9 +3,9 @@ from qgis.core import Qgis, QgsRasterLayer, QgsSettings, QgsProcessingContext, Q
 from qgis.PyQt.QtWidgets import QAction, QFormLayout, QCheckBox, QTabBar, QComboBox
 
 from QUtils import QUtilsIcon
+from QUtils.Widgets import *
 from QUtils.Console import Feedback, createContextAndFeedback
 from QUtils.Processing import RasterProcessing, VectorProcessing
-from QUtils.Widgets import *
 
 __author__ = "Roxanne Minerals"
 __version__ = 1.1
@@ -366,12 +366,15 @@ class AsciiWidget(FeedbackWidget):
         self.running = False
 
     def _cancel(self):
+        self.newFeedback()
         if not self.running:
             return None
         self._setProgress(100, True, True)
         print("Canceled")
         self.feedback.reportError("Canceled", True)
-        self.newFeedback()
+        self.bar.setFormat(f"Canceled")
+        self.rendering.hide()
+        self.running = False
 
     def newFeedback(self):
         self.feedback = Feedback()
