@@ -26,7 +26,8 @@ from qgis.PyQt.QtWidgets import(
     QToolTip,
     QMenu,
     QLabel,
-    QStyle
+    QStyle,
+    QCheckBox
 )
 from qgis.PyQt.QtCore import(
     QVariant,
@@ -357,6 +358,44 @@ class paintedSimpleInfoWidget(SimpleInfoWidget):
         painter.drawRoundedRect(self.rect(), self.roundness[0], self.roundness[1])
         painter.end()
 
+class AYSWidget(paintedSimpleInfoWidget):
+    def __init__(self, parent: QWidget, label: str, sublabel: str = "", checkboxes = False):
+        colour = "#EE" + parent.palette().color(QPalette.ColorRole.Window).name().removeprefix("#")
+        super().__init__(parent=parent, flags=Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint, colour=colour, roundness=(10, 10))
+        self.setMaximumSize(int(iface.mainWindow().width() * 0.2), int(iface.mainWindow().height() * 0.2))
+        self.move(parent.mapToGlobal(QPoint(int(parent.width() / 2 - self.width() / 2), int(parent.height() / 2 - self.height() / 2))))
+        self.box = QVBoxLayout(self)
+        self.labelbox = QVBoxLayout()
+        self.labelwidget = QLabel(label)
+        self.sublabelwidget = QLabel(sublabel)
+        self.hearts = QLabel("=♡" * int(self.width() * 1.5))
+        self.hearts.setFixedSize(int(self.width() * 1.3), int(self.height() * 0.04))
+        font = QFont()
+        font.setPixelSize(25)
+        self.labelwidget.setFont(font)
+        self.labelwidget.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        font.setPixelSize(20)
+        self.sublabelwidget.setFont(font)
+        self.sublabelwidget.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.labelbox.addWidget(self.labelwidget, alignment=Qt.AlignmentFlag.AlignCenter)
+        self.labelbox.addWidget(self.sublabelwidget, alignment=Qt.AlignmentFlag.AlignCenter)
+        self.buttonbox = QHBoxLayout()
+        buttonsize = QSize(int(self.width() * 0.24), int(self.height() * 0.12))
+        self.yesbutton = PushButton(buttonsize, "Yes")
+        self.nobutton = PushButton(buttonsize, "No")
+        self.buttonbox.addWidget(self.yesbutton)
+        self.buttonbox.addStretch(1)
+        if checkboxes:
+            self.checkboxarea = QHBoxLayout()
+            self.buttonbox.addLayout(self.checkboxarea)
+            self.buttonbox.addStretch(1)            
+        self.buttonbox.addWidget(self.nobutton)
+        self.box.addWidget(self.hearts)
+        self.box.addLayout(self.labelbox)
+        self.box.addLayout(self.buttonbox)
+        self.activeChange.connect(lambda active: (self.close(), self.deleteLater()) if not active else None)
+
+
 class SimpleLineEdit(QLineEdit):
     activeChange = pyqtSignal(bool)
     clickedOn = pyqtSignal()
@@ -388,6 +427,7 @@ class SimpleTextEdit(QTextEdit):
     anyEvent = pyqtSignal()
     clicked = pyqtSignal()
     appendedText = pyqtSignal(str)
+    zoom = pyqtSignal(int)
 
     def __init__(self, *args, passive = False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -398,8 +438,12 @@ class SimpleTextEdit(QTextEdit):
             self.scrollEvent.emit(e)
             if e.angleDelta().y() > 0:
                 self.scrollWheel.emit(True)
+                if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                    self.zoom.emit(1)
             elif e.angleDelta().y() < 0:
                 self.scrollWheel.emit(False)
+                if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                    self.zoom.emit(-1)
         if self.passive:
             e.accept()
             return

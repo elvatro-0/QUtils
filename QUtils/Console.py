@@ -7,6 +7,7 @@ from qgis.core import QgsProcessingContext, QgsProcessingUtils, QgsMapLayer
 from qgis.gui import QgisInterface
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+from pathlib import Path
 import traceback, sys
 
 from .Widgets import *
@@ -100,6 +101,11 @@ def currentLayers(asmap = False) -> SelectedLayers | list[QgsMapLayer]:
     return SelectedLayers(iface.layerTreeView().selectedLayers())
 def currentLayer(asmap = False) -> PointerString | QgsMapLayer:
     return currentLayers(asmap)[0]
+
+def layerInProject(path: str) -> QgsMapLayer | None:
+    for layer in QgsProject.instance().mapLayers().values():
+        if Path(layer.source().split("|")[0]) == Path(path.split("|")[0]):
+            return layer
 
 if TYPE_CHECKING:
     @dataclass

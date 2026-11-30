@@ -60,7 +60,8 @@ from qgis.core import(
     QgsSpatialIndex,
     QgsFeatureStore,
     QgsPointXY,
-    QgsPoint
+    QgsPoint,
+    QgsProject
 )
 from qgis.PyQt.QtGui import QPalette
 from qgis.PyQt import QtCore
@@ -600,6 +601,11 @@ class VectorProcessing(BaseLayerProcesser):
         )
         if self.context.willLoadLayerOnCompletion(str(_return)):
             self.context.layerToLoadOnCompletionDetails(str(_return)).name = layer_name
+        return _return
+
+    def save(self, output: str, name: str):
+        _return = self.saveFeatures(output, name, printfeedback=False)
+        QgsProject.instance().addMapLayer(_return.forceMapLayer())
         return _return
 
     #-------------------------------------------------------#
@@ -1680,7 +1686,6 @@ class RasterProcessing(BaseLayerProcesser):
             printfeedback=printfeedback
         )
     def save(self, output: str, name: str):
-        self.setName(name)
         _return = self.run(
             "gdal:translate", {
                 'INPUT':"__self__",
@@ -1694,8 +1699,10 @@ class RasterProcessing(BaseLayerProcesser):
             },
             printfeedback=False
         )
-        if self.context.willLoadLayerOnCompletion(str(_return)):
-            self.context.layerToLoadOnCompletionDetails(str(_return)).name = name
+        if self.context.willLoadLayerOnCompletion(_return.source()):
+            self.context.layerToLoadOnCompletionDetails(_return.source()).name = name
+        else:
+            QgsProject.instance().addMapLayer(_return.forceMapLayer())
         return _return
 
 
