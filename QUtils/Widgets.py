@@ -118,6 +118,24 @@ class ToolButton(QToolButton):
         if icon is not None:
             self.setIcon(icon)
 
+class Label(QLabel):
+    clicked = pyqtSignal()
+    def __init__(self, text, *args, **kwargs):
+        super().__init__(text, *args, **kwargs)
+        self.pressed = False
+
+    def mousePressEvent(self, ev):
+        self.pressed = True
+        return super().mousePressEvent(ev)
+    def mouseMoveEvent(self, ev):
+        self.pressed = False
+        return super().mouseMoveEvent(ev)
+    def mouseReleaseEvent(self, ev):
+        if self.pressed:
+            self.clicked.emit()
+        self.pressed = False
+        return super().mouseReleaseEvent(ev)
+
 class Highlighter(QSyntaxHighlighter):
     startCount = pyqtSignal()
     finishCount = pyqtSignal()

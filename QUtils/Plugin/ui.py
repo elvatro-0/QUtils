@@ -1,5 +1,5 @@
 from qgis.gui import QgsMapLayerComboBox, QgsDoubleSpinBox, QgsRasterBandComboBox, QgsCollapsibleGroupBox, QgisInterface
-from qgis.core import Qgis, QgsRasterLayer, QgsSettings, QgsProcessingContext, QgsVectorLayer, QgsMapLayer, QgsProcessingUtils
+from qgis.core import Qgis, QgsRasterLayer, QgsSettings, QgsProcessingContext, QgsVectorLayer, QgsMapLayer, QgsProcessingUtils, QgsFeature, QgsTask
 from qgis.PyQt.QtWidgets import QAction, QFormLayout, QCheckBox, QTabBar, QComboBox, QFileDialog
 from pathlib import Path
 import json
@@ -12,15 +12,19 @@ from QUtils.Processing import RasterProcessing, VectorProcessing, is_pointerStr
 __author__ = "Roxanne Minerals"
 __version__ = 1.1
 
-
+def setBarText(text: str, feedback: Feedback):
+    if feedback.widget:
+        feedback.widget.barpalette.setColor(QPalette.ColorRole.HighlightedText, Color("#1d1d1d"))
+        feedback.widget.bar.setPalette(feedback.widget.barpalette)
+        feedback.widget.bar.setValue(100)
+        feedback.widget.bar.setFormat(text)
 def ReportError(message: str, feedback: Feedback):
     feedback.reportError(message)
     feedback.finished.emit(False)
 def ReportWarning(message: str, feedback: Feedback):
     feedback.pushWarning(message)
-    feedback.finished.emit(False)
-    if feedback.widget:
-        feedback.widget.bar.setFormat("Warning Raised! Check Error Log!")
+    setBarText("Warning Raised! Check Error Log!", feedback)
+
 
 class SpinBox(QgsDoubleSpinBox):
     def __init__(self, value: float = None, minimum: float = None, maximum: float = None, *args, **kwargs):
@@ -69,37 +73,58 @@ class ParameterWidget(QWidget):
         setters = self.loadSetters()
         parambox_, param_ = "", ""
         addtoproject = []
+        raised = False
         try:
             for parambox, param in parameters.items():
                 parambox_, param_ = parambox, param
                 if param is None:
                     ReportWarning(f"no {parambox} was saved.", self.feedback)
+                    raised = True
                     continue
                 elif parambox.startswith("layer"):
-                    if not Path(param.split("|")[0]).exists():
-                        ReportWarning(f"file {param} does not exist.", self.feedback)
+                    layer = param
+                    if isinstance(param, list):
+                        layer = param[0]
+                    if layer is None:
+                        ReportWarning(f"no {parambox} was saved.", self.feedback)
+                        raised = True
                         continue
-                    elif not is_pointerStr(param, context):
-                        ReportWarning(f"file {param} is not a valid pointer string in this project instance.", self.feedback)
+                    elif not Path(layer.split("|")[0]).exists():
+                        ReportWarning(f"file {layer} does not exist.", self.feedback)
+                        raised = True
                         continue
-                    elif not layerInProject(param):
-                        ReportWarning(f"file {param} is not in project.", self.feedback)
+                    elif not is_pointerStr(layer, context):
+                        ReportWarning(f"file {layer} is not a valid pointer string in this project instance.", self.feedback)
+                        raised = True
+                        continue
+                    elif not layerInProject(layer):
+                        ReportWarning(f"file {layer} is not in project.\n↓Click Add Layers To Project to load layer.↓", self.feedback)
                         addtoproject.append((param, setters[parambox]))
+                        raised = True
                         continue
                 setters[parambox](param)
         except (KeyError, TypeError, ValueError) as exc:
             ReportError(f"Error Parsing json:\n{parambox_}: {param_}\n{exc}", self.feedback)
-        if addtoproject:
-            self.box.addWidget(self.addtoproject_button)
+            raised = True
+        if addtoproject and self.feedback.widget:
+            self.feedback.widget._bottom.insertWidget(3, self.addtoproject_button)
             self.addtoproject_button.clicked.connect(lambda: self._addToProject(addtoproject, context))
             self.addtoproject_button.show()
+        return raised
 
-    def _addToProject(self, layers: list[tuple[str, Callable[[Any], Any]]], context: QgsProcessingContext):
+    def _addToProject(self, layers: list[tuple[str | list[str | int], Callable[[Any], Any]]], context: QgsProcessingContext):
         for layer, call in layers:
-            call(QgsProject.instance().addMapLayer(QgsProcessingUtils.mapLayerFromString(layer, context)).source())
-        try: self.addtoproject_button.disconnect()
-        except: "nothing to disconnect... ~o.o~"
+            if isinstance(layer, list):
+                args = layer[1:] if len(layer) > 2 else [layer[1]]
+                arg = [QgsProject.instance().addMapLayer(QgsProcessingUtils.mapLayerFromString(layer[0], context)).source()]
+                arg.extend(args)
+            else:
+                arg = QgsProject.instance().addMapLayer(QgsProcessingUtils.mapLayerFromString(layer, context)).source()
+            call(arg)
+        try: self.addtoproject_button.clicked.disconnect()
+        except (TypeError, AttributeError): "nothing to disconnect... ~o.o~"
         QTimer.singleShot(250, lambda: (self.box.removeWidget(self.addtoproject_button), self.addtoproject_button.hide()))
+        setBarText(f"{Path(layer[0]).stem if isinstance(layer, list) else Path(layer).stem} Successfully Loaded!", self.feedback)
 
     def loadSetters(self) -> dict[str, Callable[[Any], Any]]:
         raise NotImplementedError(f"{type(self).__name__} must implement loadSetters")
@@ -112,8 +137,10 @@ class rasterParmeterWidget(ParameterWidget):
         self.band = QgsRasterBandComboBox()
         self.band.setLayer(self.layer.currentLayer())
         self.band.setBand(1)
-        QgsProject.instance().layersAdded.connect(lambda layers: QTimer.singleShot(0, self._sync))
-        QgsProject.instance().layersRemoved.connect(lambda ids: QTimer.singleShot(0, self._sync))
+        self._layersAdded = lambda *x: QTimer.singleShot(0, self._sync)
+        self._layersRemoved = lambda *x: QTimer.singleShot(0, self._sync)
+        QgsProject.instance().layersAdded.connect(self._layersAdded)
+        QgsProject.instance().layersRemoved.connect(self._layersRemoved)
 
     def _sync(self):
         self.band.setLayer(self.layer.currentLayer())
@@ -123,8 +150,16 @@ class rasterParmeterWidget(ParameterWidget):
         if self.layer.currentLayer().isTemporary():
             path, _ = QFileDialog.getSaveFileName(self, "Save Raster Layer", QgsProject.instance().homePath(), "GeoTIFF (*.tif *.tiff)",)
             if not path: return None
-            return RasterProcessing(self.layer.currentLayer().id(), context, self.feedback).save(path, Path(path).stem).source()
+            RasterProcessing(self.layer.currentLayer().id(), context, self.feedback).save(path, Path(path).stem).source()
+            self.layer.setLayer(layerInProject(path))
         return self.layer.currentLayer().source()
+
+    def closeEvent(self, a0):
+        try: QgsProject.instance().layersAdded.disconnect(self._layersAdded)
+        except (TypeError, AttributeError): "nothing to disconnect... ~o.o~"
+        try: QgsProject.instance().layersRemoved.disconnect(self._layersRemoved)
+        except (TypeError, AttributeError): "nothing to disconnect... ~o.o~"
+        return super().closeEvent(a0)
 
 
 class PeakWidget(rasterParmeterWidget):
@@ -248,10 +283,16 @@ class PeakWidget(rasterParmeterWidget):
                 
     def _checkSave(self, context):
         widget = AYSWidget(self, f"{self.layer.currentLayer().name()} is a temporary layer", "To save as a parameter, it needs a file path.\nwould you like to save it?")
-        widget.yesbutton.clicked.connect(lambda: self._checkedSave(self.saveRaster(context)))
+        widget.yesbutton.clicked.connect(lambda: self._saveRaster(context))
         widget.nobutton.clicked.connect(lambda: self._checkedSave(None))
         widget.show()
         widget.activateWindow()
+
+    def _saveRaster(self, context):
+        path = self.saveRaster(context)
+        if not path:
+            return None
+        self._checkedSave(path)
 
     def _checkedSave(self, raster: str):
         parameters = {
@@ -271,12 +312,16 @@ class PeakWidget(rasterParmeterWidget):
             "layer": lambda path: self.layer.setLayer(layerInProject(path)),
             "band": self.band.setBand,
             "bins": self.bins.setValue,
-            "maximum": self.maximum.setValue,
+            "maximum": self._setMaxValue,
             "minimum": self.minimum.setValue,
             "y_truncpercent": self.y_truncpercent.setValue,
             "tab_name": self.tabname.setText,
             "show_table": self.showtable.setChecked
         }
+    def _setMaxValue(self, value):
+        self.maximum.setMinimum(self.minimum.minimum())
+        self.maximum.setValue(value)
+        self.maximum.setMinimum(self.minimum.value())
 
 
 class CrossSectionWidget(rasterParmeterWidget):
@@ -287,7 +332,20 @@ class CrossSectionWidget(rasterParmeterWidget):
         self.transect.setExcludedProviders(["wms"])
         self.transect.setFilters(Qgis.LayerFilter.LineLayer)
         self.transect.setToolTip("Takes first feature")
-        self.transect.layerChanged.connect(self._syncLayer)
+        self.transect.layerChanged.connect(lambda *x: self._syncLayer())
+        self.transectcheckbox = QCheckBox()
+        self.transectcheckbox.setFixedSize(int(self.size().height() * 0.03), int(self.size().height() * 0.03))
+        self.transectcheckbox.setStyleSheet(f"QCheckBox {{ background-color: {self.palette().color(QPalette.ColorRole.Window).name()}; }}")
+        self.transectcheckbox.stateChanged.connect(self._transectCheckBox)
+        self.transectcheckbox_label = Label("Take Selected Feature")
+        self.transectcheckbox_label.clicked.connect(lambda: self.transectcheckbox.setChecked(not self.transectcheckbox.isChecked()))
+        self.transectcheckbox_box = QHBoxLayout()
+        self.transectcheckbox_box.addWidget(self.transectcheckbox)
+        self.transectcheckbox_box.addWidget(self.transectcheckbox_label)
+        self.transectcheckbox_box.addStretch(1)
+        self.transectbox = QVBoxLayout()
+        self.transectbox.addLayout(self.transectcheckbox_box)
+        self.transectbox.addWidget(self.transect)
         self.autoformat = QHBoxLayout()
         buttonsize = QSize(int(self.size().width() * 0.035), int(self.size().width() * 0.035))
         self.autoformat_button = PushButton(buttonsize, icon=QgsApplication.getThemeIcon("/mActionElevationProfile.svg"), tooltip="Auto Scale (set 1:1)")
@@ -311,7 +369,7 @@ class CrossSectionWidget(rasterParmeterWidget):
         self.minybox.addWidget(self.miny)
         self.minybox.addLayout(self.miny_button)
         self.box.addRow("Band", self.band)
-        self.box.addRow("Transect", self.transect)
+        self.box.addRow("Transect", self.transectbox)
         self.box.addRow("Resolution", self.autoformat)
         self.box.addRow("Graph Height", self.graphheight)
         self.box.addRow("Minimum Elevation", self.minybox)
@@ -319,9 +377,18 @@ class CrossSectionWidget(rasterParmeterWidget):
         self.box.addRow(self.collapsebox)
         self.layermin = 0
         self.transects = []
+        self.selectedfeature = None
+        self.runthread_gen = 0
+        self.runthread_debouncer = Timer(self)
+        self.runFinished.connect(self._runAutoMin)
         self._syncLayer(False)
         self.savekey = "cross-section"
         self.savecall = None
+
+    def _transectCheckBox(self, checked):
+        self.transect.setToolTip("Takes first selected feature") if checked else self.transect.setToolTip("Takes first feature")
+        if self.transect.currentLayer() is not None and self.transect.currentLayer().selectedFeatureIds():
+            self._selectionChanged(True)
 
     def _connectTransect(self):
         self.automin_set = False
@@ -331,8 +398,11 @@ class CrossSectionWidget(rasterParmeterWidget):
         if layer.id() not in self.transects:
             layer.featureAdded.connect(self._featureChanged)
             layer.featureDeleted.connect(self._featureChanged)
-            layer.geometryChanged.connect(lambda: self._featureChanged(True))
+            layer.geometryChanged.connect(self._geomChange)
+            layer.selectionChanged.connect(self._selectionChanged)
             self.transects.append(layer.id())
+    def _geomChange(self):
+        self._selectionChanged(True)
 
     def _syncLayer(self, noset = True):
         self._connectTransect()
@@ -355,6 +425,16 @@ class CrossSectionWidget(rasterParmeterWidget):
             if self.layer.currentLayer() is not None:
                 self._autoMin(True)
 
+    def _selectionChanged(self, forcecheck = False):
+        self.selectedfeature = None
+        if self.transect.currentLayer() is None:
+            return None
+        selectedfeatures = self.transect.currentLayer().selectedFeatures()
+        if selectedfeatures:
+            self.selectedfeature: QgsFeature = selectedfeatures[0]
+        if self.transectcheckbox.isChecked() or forcecheck:
+            self._featureChanged(True)
+
     def _autoMin(self, noset = False):
         if self.automin_set:
             if not noset: self.miny.setValue(self.automin)
@@ -372,7 +452,10 @@ class CrossSectionWidget(rasterParmeterWidget):
             return None
         context = QgsProcessingContext()
         context.setProject(QgsProject.instance())
-        topodict = self.run(context, True, 1)
+        self.runthread_debouncer.addTime(100)
+        self.runthread_debouncer.singleShot(100, lambda: self.runInThread(context, True, 1, noset))
+
+    def _runAutoMin(self, topodict: dict, noset = False):
         if topodict is None:
             return None
         _min: float = min(topodict.values())
@@ -391,13 +474,25 @@ class CrossSectionWidget(rasterParmeterWidget):
         size = (maxsum - self.miny.value()) / self.resolution.value()
         self.graphheight.setValue(size)
 
-    def run(self, context, autoformat = False, resolution = None):
+    def runInThread(self, context, autoformat = False, resolution = None, noset = False):
+        self.runthread_gen += 1
+        gen = self.runthread_gen
+        self.task = QgsTask.fromFunction("CrossSection", lambda *x: self.run(context, autoformat, resolution, noset, True, gen), on_finished = self._taskFinished, flags = QgsTask.Flag.Hidden)
+        QgsApplication.taskManager().addTask(self.task)
+    def _taskFinished(self, exception, *x):
+        if exception:
+            ReportError(str(exception), self.feedback)
+
+    runFinished = pyqtSignal(dict, bool)
+    def run(self, context, autoformat = False, resolution = None, noset = False, emit = False, gen = -1):
         if self.layer.currentLayer() is None:
             return ReportError("No Raster Layer Selected", self.feedback)
         if self.transect.currentLayer() is None:
             return ReportError("No Transect Layer Selected", self.feedback)
         layer = self.layer.currentLayer()
-        transectfeature = VectorProcessing(self.transect.currentLayer().id(), context, self.feedback).Feature()
+        transectfeature = self.selectedfeature
+        if not transectfeature or not self.transectcheckbox.isChecked():
+            transectfeature = VectorProcessing(self.transect.currentLayer().id(), context, self.feedback).Feature()
         if not transectfeature:
             return ReportError("Transect is empty", self.feedback)
         geom = transectfeature.geometry()
@@ -413,27 +508,26 @@ class CrossSectionWidget(rasterParmeterWidget):
         feedback = self.feedback
         if autoformat:
             feedback = QgsProcessingFeedback()
-        return RasterProcessing(layer.id(), context, feedback).topographicCrossSection(transect, resolution, band, graphheight, miny, autoformat, tabname)
+        _return = RasterProcessing(layer.id(), context, feedback).topographicCrossSection(transect, resolution, band, graphheight, miny, autoformat, tabname)
+        if isinstance(_return, dict) and not gen < self.runthread_gen and emit:
+            self.runFinished.emit(_return, noset)
+        return _return
 
     def save(self, context: QgsProcessingContext, save: Callable[[dict], Any]):
         self.savecall = save
         memorylayers: list[QgsMapLayer] = []
 
-        layer = self.layer.currentLayer()
-        layerpath = None
-        if layer is not None:
-            layerpath = layer.source()
-            if layer.isTemporary():
-                layer.savetype = "raster"
-                memorylayers.append(layer)
+        def getPath(layer: QgsMapLayer, savetype: str):
+            layerpath = None
+            if layer is not None:
+                layerpath = layer.source()
+                if layer.isTemporary():
+                    layer.savetype = savetype
+                    memorylayers.append(layer)
+            return layerpath
 
-        transect = self.transect.currentLayer()
-        transectpath = None
-        if transect is not None:
-            transectpath = transect.source()
-            if transect.isTemporary():
-                transect.savetype = "transect"
-                memorylayers.append(transect)
+        layerpath = getPath(self.layer.currentLayer(), "raster")
+        transectpath = getPath(self.transect.currentLayer(), "transect")
 
         if len(memorylayers) > 1: self.doubleCheckSaveWidget(context)
         elif memorylayers: self.checkSaveWidget(memorylayers[0], context)
@@ -441,10 +535,14 @@ class CrossSectionWidget(rasterParmeterWidget):
 
 
     def _checkedSave(self, layerpath: str, transectpath: str):
+        selectedfeature = None
+        if self.selectedfeature:
+            selectedfeature = self.selectedfeature.id()
         parameters = {
             "layer": layerpath,
             "band": self.band.currentBand(),
-            "layer_transect": transectpath,
+            "transect_checked": self.transectcheckbox.isChecked(),
+            "layer_transect": (transectpath, selectedfeature),
             "resolution": self.resolution.value(),
             "graph_height": self.graphheight.value(),
             "minimum_elevation": self.miny.value(),
@@ -456,7 +554,8 @@ class CrossSectionWidget(rasterParmeterWidget):
         if self.transect.currentLayer().isTemporary():
             path, _ = QFileDialog.getSaveFileName(self, "Save Transect Layer", QgsProject.instance().homePath(), "GeoPackage (*.gpkg)")
             if not path: return None
-            return VectorProcessing(self.transect.currentLayer().id(), context, self.feedback).save(path, Path(path).stem).source()
+            VectorProcessing(self.transect.currentLayer().id(), context, self.feedback).save(path, Path(path).stem).source()
+            self.transect.setLayer(layerInProject(path))
         return self.transect.currentLayer().source()
 
     def checkSaveWidget(self, layer: QgsMapLayer, context: QgsProcessingContext):
@@ -541,12 +640,35 @@ class CrossSectionWidget(rasterParmeterWidget):
         return {
             "layer": lambda path: self.layer.setLayer(layerInProject(path)),
             "band": lambda band: self.band.setBand(band),
-            "layer_transect": lambda path: self.transect.setLayer(layerInProject(path)),
+            "transect_checked": self.transectcheckbox.setChecked,
+            "layer_transect": self._setTransect,
             "resolution": self.resolution.setValue,
             "graph_height": self.graphheight.setValue,
             "minimum_elevation": self.miny.setValue,
             "tab_name": self.tabname.setText
         }
+    def _setTransect(self, pathandfeature: list[str, int]):
+        layer: QgsVectorLayer = layerInProject(pathandfeature[0])
+        self.transect.setLayer(layer)
+        if pathandfeature[1] is not None:
+            layer.deselect(layer.allFeatureIds())
+            layer.select(pathandfeature[1])
+            QTimer.singleShot(500, self._selectionChanged)
+
+    def closeEvent(self, a0):
+        if self.feedback.widget:
+            context = self.feedback.widget.context
+            for layerid in self.transects:
+                layer: QgsVectorLayer = QgsProcessingUtils.mapLayerFromString(layerid, context)
+                try: layer.featureAdded.disconnect(self._featureChanged)
+                except (TypeError, AttributeError): "nothing to disconnect... ~o.o~"
+                try: layer.featureDeleted.disconnect(self._featureChanged)
+                except (TypeError, AttributeError): "nothing to disconnect... ~o.o~"
+                try: layer.geometryChanged.disconnect(self._geomChange)
+                except (TypeError, AttributeError): "nothing to disconnect... ~o.o~"
+                try: layer.selectionChanged.disconnect(self._selectionChanged)
+                except (TypeError, AttributeError): "nothing to disconnect... ~o.o~"
+        return super().closeEvent(a0)
 
 
 class AsciiWidget(FeedbackWidget):
@@ -571,7 +693,7 @@ class AsciiWidget(FeedbackWidget):
 
         self.peakwidget = PeakWidget(self.feedback)
         self.crosssectionwidget = CrossSectionWidget(self.feedback)
-        self.asciiwidgets = [self.crosssectionwidget, self.peakwidget]
+        self.asciiwidgets: list[ParameterWidget] = [self.crosssectionwidget, self.peakwidget]
         self.currentasciiwidget = self.crosssectionwidget
         self.log = self.crosssectionwidget.log
         self.log.show()
@@ -662,6 +784,7 @@ class AsciiWidget(FeedbackWidget):
         paramsave = {self.currentasciiwidget.savekey: parameters}
         with open(path, "w") as file:
             json.dump(paramsave, file, indent=1)
+        setBarText(f"{Path(path).stem} Saved!", self.feedback)
 
     def load(self):
         path, _ = QFileDialog.getOpenFileName(self, "Load Parameters", QgsProject.instance().homePath(), "JSON (*.json)")
@@ -669,10 +792,15 @@ class AsciiWidget(FeedbackWidget):
         with open(path, "r") as file:
             paramsave: dict = json.load(file)
             try:
+                for i, asciiwidget in enumerate(self.asciiwidgets):
+                    if asciiwidget.savekey in paramsave.keys():
+                        self.asciipicker.setCurrentIndex(i)
+                        break
                 parameters: dict = paramsave[self.currentasciiwidget.savekey]
-            except (KeyError, TypeError, ValueError):
-                return ReportError("Error Parsing json", self.feedback)
-            self.currentasciiwidget.load(parameters, self.context)
+            except (KeyError, TypeError, ValueError) as exc:
+                return ReportError(f"Error Parsing json:\n{exc}", self.feedback)
+            if not self.currentasciiwidget.load(parameters, self.context):
+                setBarText(f"{self.asciipicker.currentText()} successfully loaded {Path(path).stem}!", self.feedback)
 
 
     def addTab(self, tab, name = None):
@@ -702,6 +830,8 @@ class AsciiWidget(FeedbackWidget):
             return None
         super()._appendTextToggle(appendobj)
     def closeEvent(self, a0):
+        for widget in self.asciiwidgets:
+            widget.close()
         self.feedback.complete()
         self.closed.emit()
         super().closeEvent(a0)
@@ -754,6 +884,6 @@ class AsciiWidgetButton(QAction):
 
     def unload(self):
         if self.widget is not None:
-            self.widget.deleteLater()
+            self.widget.close()
         self.iface.removeToolBarIcon(self)
         self.widget = None

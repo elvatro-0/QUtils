@@ -61,7 +61,8 @@ from qgis.core import(
     QgsFeatureStore,
     QgsPointXY,
     QgsPoint,
-    QgsProject
+    QgsProject,
+    QgsProviderRegistry
 )
 from qgis.PyQt.QtGui import QPalette
 from qgis.PyQt import QtCore
@@ -1515,6 +1516,7 @@ class RasterProcessing(BaseLayerProcesser):
             else:
                 feedback.pushWarning("FeedbackWidget initialised without tabs")
 
+        dataprovider = QgsProviderRegistry.instance().createProvider(self.providerType(), self.source(), QgsDataProvider.ProviderOptions())
         line = QgsGeometry.fromPolylineXY(transect)
         steps = line.length() / resolution
         graphdict = {}
@@ -1523,7 +1525,7 @@ class RasterProcessing(BaseLayerProcesser):
             stepmin = resolution * step
             stepmid = line.interpolate(stepmin + (resolution / 2)).asPoint()
             stepmax = resolution * (step + 1)
-            pixel = self.dataProvider().identify(stepmid, Qgis.RasterIdentifyFormat.Value)
+            pixel = dataprovider.identify(stepmid, Qgis.RasterIdentifyFormat.Value)
             elevation = pixel.results()[band]
             elevation = _min if elevation is None else elevation
             graphdict[(stepmin, stepmax)] = elevation
@@ -1533,7 +1535,7 @@ class RasterProcessing(BaseLayerProcesser):
         if returndict:
             if not steps.is_integer():
                 remainder = resolution * (steps - int(steps))
-                remainder_pixel = self.dataProvider().identify(line.interpolate(line.length()).asPoint(), Qgis.RasterIdentifyFormat.Value)
+                remainder_pixel = dataprovider.identify(line.interpolate(line.length()).asPoint(), Qgis.RasterIdentifyFormat.Value)
                 remainder_elevation = remainder_pixel.results()[band]
                 remainder_elevation = _min if remainder_elevation is None else remainder_elevation
                 graphdict[(_max, _max + remainder)] = remainder_elevation
