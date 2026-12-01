@@ -689,6 +689,10 @@ class AsciiWidget(FeedbackWidget):
             self._closefind()
         self.tabs.removeTab(self.tabs.indexOf(tab))
 
+    def _saveLog(self):
+        if self.tabi == self.tabs.indexOf(self.tabwidget):
+            return self.save()
+        return super()._saveLog()
     def _updatetabs(self):
         super()._updatetabs()
         if self.tabi == self.tabs.indexOf(self.tabwidget):
