@@ -456,18 +456,22 @@ class SimpleTextEdit(QTextEdit):
         style = re.sub(r"QTextEdit\s*\{\s*font-size:[^}]*\}", "", self.styleSheet())
         self.setStyleSheet(style + f"QTextEdit {{ font-size: {value}pt; }}")
 
+    def zoomValue(self):
+        return QFontInfo(self.font()).pointSizeF()
+
     def wheelEvent(self, e):
         if self.underMouse():
             self.scrollEvent.emit(e)
             if e.angleDelta().y() > 0:
                 self.scrollWheel.emit(True)
                 if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
-                    self.zoomTo(QFontInfo(self.font()).pointSizeF() + 1)
+                    self.zoomTo(self.zoomValue() + 1)
                     self.zoom.emit(1)
             elif e.angleDelta().y() < 0:
                 self.scrollWheel.emit(False)
                 if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
-                    self.zoomTo(QFontInfo(self.font()).pointSizeF() - 1)
+                    if self.zoomValue() > 1:
+                        self.zoomTo(self.zoomValue() - 1)
                     self.zoom.emit(-1)
         if self.passive:
             e.accept()

@@ -803,7 +803,6 @@ class AsciiWidget(FeedbackWidget):
             if not self.currentasciiwidget.load(parameters, self.context):
                 setBarText(f"{self.asciipicker.currentText()} successfully loaded {Path(path).stem}!", self.feedback)
 
-
     def addTab(self, tab, name = None):
         super().addTab(tab, name)
         colour = self.palette().color(QPalette.ColorRole.Text).name()
@@ -816,12 +815,18 @@ class AsciiWidget(FeedbackWidget):
             tab.cancelButton.hide()
             tab.zoomin_button = ToolButton(QSize(int(self.size().height() * 0.04), int(self.size().height() * 0.04)), autoraise=False, tooltip="Zoom In")
             tab.zoomin_button.setArrowType(Qt.ArrowType.UpArrow)
-            tab.zoomin_button.clicked.connect(lambda: tab.log.zoomTo(8))
+            tab.zoomin_button.clicked.connect(lambda: (tab.log.zoomTo(8), self._checkZoomInOut(tab)))
             tab.zoomout_button = ToolButton(QSize(int(self.size().height() * 0.04), int(self.size().height() * 0.04)), autoraise=False, tooltip="Zoom Out")
             tab.zoomout_button.setArrowType(Qt.ArrowType.DownArrow)
-            tab.zoomout_button.clicked.connect(lambda: tab.log.zoomTo(1))
+            tab.zoomout_button.clicked.connect(lambda: (tab.log.zoomTo(1), self._checkZoomInOut(tab)))
+            tab.log.zoom.connect(lambda *x: self._checkZoomInOut(tab))
             tab.bottom.addWidget(tab.zoomin_button)
             tab.bottom.addWidget(tab.zoomout_button)
+            self._checkZoomInOut(tab)
+
+    def _checkZoomInOut(self, tab: FeedbackWidget):
+        tab.zoomout_button.setDisabled(bool(tab.log.zoomValue() <= 1))
+        tab.zoomin_button.setDisabled(bool(tab.log.zoomValue() >= 8))
 
     def _closeTab(self, tab):
         if getattr(self, "findwidget", None) is not None and self.tabi == self.tabs.indexOf(tab):
