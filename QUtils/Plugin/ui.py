@@ -4,6 +4,7 @@ from qgis.PyQt.QtWidgets import QAction, QFormLayout, QCheckBox, QTabBar, QCombo
 from pathlib import Path
 import json
 
+import QUtils
 from QUtils import QUtilsIcon
 from QUtils.Widgets import *
 from QUtils.Console import Feedback, createContextAndFeedback, layerInProject
@@ -811,6 +812,16 @@ class AsciiWidget(FeedbackWidget):
         self.tabs.tabBar().setTabButton(self.tabs.indexOf(tab), QTabBar.ButtonPosition.RightSide, closebutton)
         closebutton.clicked.connect(lambda: self._closeTab(tab))
         QTimer.singleShot(0, lambda: self.tabs.setCurrentIndex(self.tabs.indexOf(tab)))
+        if isinstance(tab, QUtils.Widgets.FeedbackWidget): #genuinley no clue why just isinstance(tab, FeedbackWidget) doesnt pass... ~> .<~
+            tab.cancelButton.hide()
+            tab.zoomin_button = ToolButton(QSize(int(self.size().height() * 0.04), int(self.size().height() * 0.04)), autoraise=False, tooltip="Zoom In")
+            tab.zoomin_button.setArrowType(Qt.ArrowType.UpArrow)
+            tab.zoomin_button.clicked.connect(lambda: tab.log.zoomTo(8))
+            tab.zoomout_button = ToolButton(QSize(int(self.size().height() * 0.04), int(self.size().height() * 0.04)), autoraise=False, tooltip="Zoom Out")
+            tab.zoomout_button.setArrowType(Qt.ArrowType.DownArrow)
+            tab.zoomout_button.clicked.connect(lambda: tab.log.zoomTo(1))
+            tab.bottom.addWidget(tab.zoomin_button)
+            tab.bottom.addWidget(tab.zoomout_button)
 
     def _closeTab(self, tab):
         if getattr(self, "findwidget", None) is not None and self.tabi == self.tabs.indexOf(tab):

@@ -72,7 +72,8 @@ from qgis.PyQt.QtGui import(
     QTextTableFormat,
     QTextLength,
     QTextTable,
-    QInputEvent
+    QInputEvent,
+    QFontInfo
 )
 from qgis.utils import iface
 from qgis.PyQt import sip
@@ -451,16 +452,22 @@ class SimpleTextEdit(QTextEdit):
         super().__init__(*args, **kwargs)
         self.passive = passive
 
+    def zoomTo(self, value):
+        style = re.sub(r"QTextEdit\s*\{\s*font-size:[^}]*\}", "", self.styleSheet())
+        self.setStyleSheet(style + f"QTextEdit {{ font-size: {value}pt; }}")
+
     def wheelEvent(self, e):
         if self.underMouse():
             self.scrollEvent.emit(e)
             if e.angleDelta().y() > 0:
                 self.scrollWheel.emit(True)
                 if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                    self.zoomTo(QFontInfo(self.font()).pointSizeF() + 1)
                     self.zoom.emit(1)
             elif e.angleDelta().y() < 0:
                 self.scrollWheel.emit(False)
                 if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                    self.zoomTo(QFontInfo(self.font()).pointSizeF() - 1)
                     self.zoom.emit(-1)
         if self.passive:
             e.accept()
