@@ -69,6 +69,9 @@ class ParameterWidget(QWidget):
         self.log = SimpleTextEdit(readOnly=True)
         self.logbox.addWidget(self.log)
         self.addtoproject_button = PushButton(QSize(int(self.size().width() * 0.035), int(self.size().width() * 0.035)), icon=QgsApplication.getThemeIcon("/mActionProjectProperties.svg"), tooltip="Add Layers To Project")
+        self.clearing = False
+        QgsProject.instance().removeAll.connect(lambda: setattr(self, "clearing", True))
+        QgsProject.instance().cleared.connect(lambda: setattr(self, "clearing", False))
 
     def load(self, parameters: dict, context: QgsProcessingContext):
         setters = self.loadSetters()
@@ -406,6 +409,7 @@ class CrossSectionWidget(rasterParmeterWidget):
         self._selectionChanged(True)
 
     def _syncLayer(self, noset = True):
+        if self.clearing: return None
         self._connectTransect()
         self.automin = self.layermin
         if self.layer.currentLayer() is not None:
@@ -476,6 +480,7 @@ class CrossSectionWidget(rasterParmeterWidget):
         self.graphheight.setValue(size)
 
     def runInThread(self, context, autoformat = False, resolution = None, noset = False):
+        if self.clearing: return None
         self.runthread_gen += 1
         gen = self.runthread_gen
         self.task = QgsTask.fromFunction("CrossSection", lambda *x: self.run(context, autoformat, resolution, noset, True, gen), on_finished = self._taskFinished, flags = QgsTask.Flag.Hidden)
@@ -486,6 +491,7 @@ class CrossSectionWidget(rasterParmeterWidget):
 
     runFinished = pyqtSignal(dict, bool)
     def run(self, context, autoformat = False, resolution = None, noset = False, emit = False, gen = -1):
+        if self.clearing: return None
         if self.layer.currentLayer() is None:
             return ReportError("No Raster Layer Selected", self.feedback)
         if self.transect.currentLayer() is None:
