@@ -344,6 +344,7 @@ class BaseLayerProcesser(FlexibleMapLayer):
     
     #roses are red, I like mantle wedge depletion-
     def addLayerToLoadOnCompletion(self, output_name: str):
+        self.setName(output_name)
         self.context.addLayerToLoadOnCompletion(self, QgsProcessingContext.LayerDetails(output_name, self.context.project()))
         return self
 
