@@ -70,7 +70,7 @@ class ParameterWidget(QWidget):
         self.logbox.addWidget(self.log)
         self.addtoproject_button = PushButton(QSize(int(self.size().width() * 0.035), int(self.size().width() * 0.035)), icon=QgsApplication.getThemeIcon("/mActionProjectProperties.svg"), tooltip="Add Layers To Project")
         self.clearing = False
-        QgsProject.instance().removeAll.connect(lambda: setattr(self, "clearing", True))
+        QgsProject.instance().aboutToBeCleared.connect(lambda: setattr(self, "clearing", True))
         QgsProject.instance().cleared.connect(lambda: setattr(self, "clearing", False))
 
     def load(self, parameters: dict, context: QgsProcessingContext):
@@ -101,7 +101,7 @@ class ParameterWidget(QWidget):
                         ReportWarning(f"file {layer} is not a valid pointer string in this project instance.", self.feedback)
                         raised = True
                         continue
-                    elif not layerInProject(layer):
+                    elif layerInProject(layer) is None:
                         ReportWarning(f"file {layer} is not in project.\n↓Click Add Layers To Project to load layer.↓", self.feedback)
                         addtoproject.append((param, setters[parambox]))
                         raised = True
@@ -336,7 +336,7 @@ class CrossSectionWidget(rasterParmeterWidget):
         self.transect.setExcludedProviders(["wms"])
         self.transect.setFilters(Qgis.LayerFilter.LineLayer)
         self.transect.setToolTip("Takes first feature")
-        self.transect.layerChanged.connect(lambda *x: self._syncLayer())
+        self.transect.layerChanged.connect(lambda *x: (self._selectionChanged(nochange=True), self._syncLayer()))
         self.transectcheckbox = QCheckBox()
         self.transectcheckbox.setFixedSize(int(self.size().height() * 0.03), int(self.size().height() * 0.03))
         self.transectcheckbox.setStyleSheet(f"QCheckBox {{ background-color: {self.palette().color(QPalette.ColorRole.Window).name()}; }}")
@@ -409,7 +409,8 @@ class CrossSectionWidget(rasterParmeterWidget):
         self._selectionChanged(True)
 
     def _syncLayer(self, noset = True):
-        if self.clearing: return None
+        if self.clearing:
+            return None
         self._connectTransect()
         self.automin = self.layermin
         if self.layer.currentLayer() is not None:
@@ -430,14 +431,14 @@ class CrossSectionWidget(rasterParmeterWidget):
             if self.layer.currentLayer() is not None:
                 self._autoMin(True)
 
-    def _selectionChanged(self, forcecheck = False):
+    def _selectionChanged(self, forcecheck = False, nochange = False):
         self.selectedfeature = None
         if self.transect.currentLayer() is None:
             return None
         selectedfeatures = self.transect.currentLayer().selectedFeatures()
         if selectedfeatures:
             self.selectedfeature: QgsFeature = selectedfeatures[0]
-        if self.transectcheckbox.isChecked() or forcecheck:
+        if self.transectcheckbox.isChecked() or forcecheck and not nochange:
             self._featureChanged(True)
 
     def _autoMin(self, noset = False):
@@ -498,9 +499,9 @@ class CrossSectionWidget(rasterParmeterWidget):
             return ReportError("No Transect Layer Selected", self.feedback)
         layer = self.layer.currentLayer()
         transectfeature = self.selectedfeature
-        if not transectfeature or not self.transectcheckbox.isChecked():
+        if transectfeature is None or not self.transectcheckbox.isChecked():
             transectfeature = VectorProcessing(self.transect.currentLayer().id(), context, self.feedback).Feature()
-        if not transectfeature:
+        if transectfeature is None:
             return ReportError("Transect is empty", self.feedback)
         geom = transectfeature.geometry()
         geom.convertToSingleType()
