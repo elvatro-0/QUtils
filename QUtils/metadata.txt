@@ -1,13 +1,13 @@
 [general]
 name=QUtils
 qgisMinimumVersion=3.44
-qgisMaximumVersion=4.2
+qgisMaximumVersion=4.99
 description=A lightweight, fluent, type-aware processing framework for QGIS map layers.
 about=QUtils is a PyQGIS helper library that provides a fluent interface for running pyQGIS scripts and processing algorithms.  
 	Custom Algorithms are also wrapped as Processing Algorithms for use within the UI!
 	For more info, check out the homepage and README!
 
-version=1.1
+version=1.1.2
 author=Roxanne Minerals
 email=roxanneminerals.business@gmail.com
 
@@ -18,3 +18,29 @@ homepage=https://github.com/elvatro-0/QUtils
 tags=processing, python, pyQGIS, vector, raster
 icon=QUtils-Icon.png
 hasProcessingProvider=yes
+
+changelog=1.1.2
+	added:
+	Transect geometry changes now update the max minimum-elevation button;
+	
+	fixed:
+	Fixed a small edge case in prettyNumber rounding;
+	Closing tabs now closes the find widget if its open;
+	Changed CrossSectionWidget's auto format button pressed event into a clicked event.
+	
+	release:
+	https://github.com/elvatro-0/QUtils/releases/tag/v1.1.2
+	
+	=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=
+	
+	1.1.1
+	Added:
+	FeedbackWidgets addTab() in AsciiWidget now sets the current tab to whichever tab was just added;
+	CrossSectionWidget now has an auto-scaling button which sets the graph height based on minimum elevation and resolution to produce 1:1 scale topographic graphs;
+	added a check in RasterProcessing and VectorProcessing for correct input layer type.
+
+	fixed:
+	fixed CrossSectionWidget breaking with multiPoylines.
+	
+	release:
+	https://github.com/elvatro-0/QUtils/releases/tag/v1.1.1
