@@ -819,10 +819,10 @@ class AsciiWidget(FeedbackWidget):
         QTimer.singleShot(0, lambda: self.tabs.setCurrentIndex(self.tabs.indexOf(tab)))
         if isinstance(tab, QUtils.Widgets.FeedbackWidget): #genuinley no clue why just isinstance(tab, FeedbackWidget) doesnt pass... ~> .<~
             tab.cancelButton.hide()
-            tab.zoomin_button = ToolButton(QSize(int(self.size().height() * 0.04), int(self.size().height() * 0.04)), autoraise=False, tooltip="Zoom In")
+            tab.zoomin_button = ToolButton(QSize(tab.wrapbutton.height(), tab.wrapbutton.height()), autoraise=False, tooltip="Zoom In")
             tab.zoomin_button.setArrowType(Qt.ArrowType.UpArrow)
             tab.zoomin_button.clicked.connect(lambda: (tab.log.zoomTo(8), self._checkZoomInOut(tab)))
-            tab.zoomout_button = ToolButton(QSize(int(self.size().height() * 0.04), int(self.size().height() * 0.04)), autoraise=False, tooltip="Zoom Out")
+            tab.zoomout_button = ToolButton(QSize(tab.wrapbutton.height(), tab.wrapbutton.height()), autoraise=False, tooltip="Zoom Out")
             tab.zoomout_button.setArrowType(Qt.ArrowType.DownArrow)
             tab.zoomout_button.clicked.connect(lambda: (tab.log.zoomTo(1), self._checkZoomInOut(tab)))
             tab.log.zoom.connect(lambda *x: self._checkZoomInOut(tab))
