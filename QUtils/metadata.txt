@@ -7,7 +7,7 @@ about=QUtils is a PyQGIS helper library that provides a fluent interface for run
 	Custom Algorithms are also wrapped as Processing Algorithms for use within the UI!
 	For more info, check out the homepage and README!
 
-version=1.1.2
+version=1.1.3
 author=Roxanne Minerals
 email=roxanneminerals.business@gmail.com
 
@@ -19,16 +19,33 @@ tags=processing, python, pyQGIS, vector, raster
 icon=QUtils-Icon.png
 hasProcessingProvider=yes
 
-changelog=1.1.2
-	added:
+changelog=1.1.3
+	Added:
+	Added saving and loading of parameters as a json to the Ascii Viewer:
+	When loading parameters, any layer that exists as the saved file path but isn't in the project will give you the option to Add Layers To Project with a button at the bottom;
+	Added a feature selection option to CrossSectionWidget, which lets you select the feature indended to be the transect, in the transect layer;
+	Added zoom in and out buttons to the AsciiWidgets logs;
+	improved performance of updating AsciiWidgets CrossSection parameters To Layer Min button.
+
+	Fixed:
+	Clicking the cancel button in AsciiWidget now no longer prevents runs;
+	Fixed addLayerToLoadOnCompletion not setting the layer name.
+
+	Release:
+	https://github.com/elvatro-0/QUtils/releases/tag/v1.1.3
+
+	=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=
+
+	1.1.2
+	Added:
 	Transect geometry changes now update the max minimum-elevation button;
 	
-	fixed:
+	Fixed:
 	Fixed a small edge case in prettyNumber rounding;
 	Closing tabs now closes the find widget if its open;
 	Changed CrossSectionWidget's auto format button pressed event into a clicked event.
 	
-	release:
+	Release:
 	https://github.com/elvatro-0/QUtils/releases/tag/v1.1.2
 	
 	=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=
@@ -39,8 +56,8 @@ changelog=1.1.2
 	CrossSectionWidget now has an auto-scaling button which sets the graph height based on minimum elevation and resolution to produce 1:1 scale topographic graphs;
 	added a check in RasterProcessing and VectorProcessing for correct input layer type.
 
-	fixed:
+	Fixed:
 	fixed CrossSectionWidget breaking with multiPoylines.
 	
-	release:
+	Release:
 	https://github.com/elvatro-0/QUtils/releases/tag/v1.1.1
