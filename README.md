@@ -11,14 +11,18 @@ QUtils supports QGIS 3.x (PyQt5) and QGIS 4.x (PyQt6)
   
 **Wrapper Classes:**  
   
-**FlexibleMapLayer** - Creates objects that act as both QGIS layer pointer strings and live QgsMapLayer objects.  
-Used as a proxy wrapper for the Processing classes, but, can also be used standalone.  
-***requires pointer string as input***  
+**PointerString** - A str subclass that simply stores the layer pointer string. It simply acts as a centrilised location for the QVariant Hook to register all subclasses as a QString.  
+*Valid Pointer String Examples:*
+- A layer id (QgsMapLayer.id())
+- A layer source (QgsMapLayer.source())
+- A layers file path  
   
-**BaseLayerProcesser** - Proxy Wrapper for the Processing classes handling context, feedback, processing.run() output extraction, and load on completion behaviour.  
+**FlexibleMapLayer** - The first subclass of PointerString which adds QgsMapLayer functionality with \_\_getattr\_\_ resolving through mapLayerFromString on each QgsMapLayer method call. This class allows all processing classes to act as both a QgsMapLayer and a pointer string.
   
-**Processing API wrappers** - providing easy, seamless chaining of native and custom processing algorithms, including layer type conversion.  
-The run method allows any processing algorithm not already implemented within its given Processing class to be easily added in script or in the Processing module itself as its algorithm name and parameter dictionary. Context, feedback, and correct output object return is handled by the method.  
+**BaseLayerProcesser** - Subclass of FlexibleMapLayer providing abstract operations for the Processing classes, handling context, feedback, processing.run() output extraction, and load on completion behaviour.  
+The .run() method provides seamless chaining of native and custom processing algorithms, including layer type conversion. It allows any processing algorithm not already implemented within its given Processing class to be easily added in script as its algorithm name and parameter dictionary. Context, feedback, and correct output object return is handled by the class.
+  
+**Processing API wrappers** - Layer type specific BaseLayerProcesser subclasses implementing custom algorithms and .run() wrappers of common native algorithms.  
 **Current Layer implementations:**  
 - QgsVectorLayers via **VectorProcessing**
 - QgsRasterLayers via **RasterProcessing**  
@@ -98,7 +102,12 @@ Calling **createContextAndFeedback()** creates... well, the context and feedback
 When called with showwidget = True (the default), a *Feedback Widget* will appear, which the Feedback object will emit messages to.  
 **FeedbackWidget**  
 The Feedback Widget is a custom widget that mimics the processing algorithm log, while adding search and highlighting, line numbers and elepsed time, and support for multiple tabs.  
-Create the widget or call createContextAndFeedback() withtabs = True (default is False).
+Create the widget or call createContextAndFeedback() withtabs = True (default is False).  
+  
+  **Conveniences**  
+Calling **currentLayers()** returns a SelectedLayers object, a list subclass, constructed with a list of QgsMapLayers (returned by iface.layerTreeView().selectedLayers()). When \_\_getitem\_\_ is called, it returns a PointerString object of one of the selected layers.  
+If **currentLayers(True)** is called, it will return the normal list of QgsMapLayers, so \_\_getitem\_\_ returns the QgsMapLayer objects instead!  
+**currentLayer()**, calls **currentLayers()** and returns the first layer that was selected, either as a PointerString or QgsMapLayer.
 
 _Example QGIS Python Console Script:_
 ```python
@@ -109,8 +118,8 @@ from QUtils.Console import *
 context, feedback = createContextAndFeedback(withtabs=True)
 #creates the context and feedback (you'd never guess...)
 
-line = VectorProcessing(iface.layerTreeView().selectedLayers()[0].id(), context, feedback)
-raster = RasterProcessing(iface.layerTreeView().selectedLayers()[1].id(), context, feedback)
+line = VectorProcessing(currentLayer(), context, feedback)
+raster = RasterProcessing(currentLayers()[1], context, feedback)
 
 raster.topographicCrossSection(line.Feature().geometry().asPolyline(), 5, tabname="CrossSection")
 #Some Processing Wrapper methods (specifically ASCII output methods) can output into a different tab when called with a tab name
