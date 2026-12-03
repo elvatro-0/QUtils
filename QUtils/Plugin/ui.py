@@ -70,7 +70,7 @@ class ParameterWidget(QWidget):
         self.logbox.addWidget(self.log)
         self.addtoproject_button = PushButton(QSize(int(self.size().width() * 0.035), int(self.size().width() * 0.035)), icon=QgsApplication.getThemeIcon("/mActionProjectProperties.svg"), tooltip="Add Layers To Project")
         self.clearing = False
-        QgsProject.instance().aboutToBeCleared.connect(lambda: setattr(self, "clearing", True))
+        QgsProject.instance().removeAll.connect(lambda: setattr(self, "clearing", True))
         QgsProject.instance().cleared.connect(lambda: setattr(self, "clearing", False))
 
     def load(self, parameters: dict, context: QgsProcessingContext):
