@@ -459,7 +459,7 @@ class CrossSectionWidget(rasterParmeterWidget):
         context = QgsProcessingContext()
         context.setProject(QgsProject.instance())
         self.runthread_debouncer.addTime(100)
-        self.runthread_debouncer.singleShot(100, lambda: self.runInThread(context, True, 1, noset))
+        self.runthread_debouncer.singleShot(100, lambda: self.run(context, True, 1, noset, True))
 
     def _runAutoMin(self, topodict: dict, noset = False):
         if topodict is None:
@@ -480,18 +480,24 @@ class CrossSectionWidget(rasterParmeterWidget):
         size = (maxsum - self.miny.value()) / self.resolution.value()
         self.graphheight.setValue(size)
 
-    def runInThread(self, context, autoformat = False, resolution = None, noset = False):
+    def startRunInThread(self, layer, context, feedback, transect, resolution, band, graphheight, miny, autoformat, tabname, noset):
         if self.clearing: return None
         self.runthread_gen += 1
         gen = self.runthread_gen
-        self.task = QgsTask.fromFunction("CrossSection", lambda *x: self.run(context, autoformat, resolution, noset, True, gen), on_finished = self._taskFinished, flags = QgsTask.Flag.Hidden)
+        rasterprocessing = RasterProcessing(layer.id(), context, feedback).Clone(False)
+        self.task = QgsTask.fromFunction("CrossSection", lambda *x: self.runInThread(rasterprocessing, transect, resolution, band, graphheight, miny, autoformat, tabname, noset, gen), on_finished = self._taskFinished, flags = QgsTask.Flag.Hidden)
         QgsApplication.taskManager().addTask(self.task)
     def _taskFinished(self, exception, *x):
         if exception:
             ReportError(str(exception), self.feedback)
 
     runFinished = pyqtSignal(dict, bool)
-    def run(self, context, autoformat = False, resolution = None, noset = False, emit = False, gen = -1):
+    def runInThread(self, rasterprocessing: RasterProcessing, transect, resolution, band, graphheight, miny, autoformat, tabname, noset, gen):
+        _return = rasterprocessing.topographicCrossSection(transect, resolution, band, graphheight, miny, autoformat, tabname)
+        if isinstance(_return, dict) and not gen < self.runthread_gen:
+            self.runFinished.emit(_return, noset)
+
+    def run(self, context, autoformat = False, resolution = None, noset = False, thread = False):
         if self.clearing: return None
         if self.layer.currentLayer() is None:
             return ReportError("No Raster Layer Selected", self.feedback)
@@ -516,10 +522,9 @@ class CrossSectionWidget(rasterParmeterWidget):
         feedback = self.feedback
         if autoformat:
             feedback = QgsProcessingFeedback()
-        _return = RasterProcessing(layer.id(), context, feedback).topographicCrossSection(transect, resolution, band, graphheight, miny, autoformat, tabname)
-        if isinstance(_return, dict) and not gen < self.runthread_gen and emit:
-            self.runFinished.emit(_return, noset)
-        return _return
+        if thread:
+            return self.startRunInThread(layer, context, feedback, transect, resolution, band, graphheight, miny, autoformat, tabname, noset)
+        return RasterProcessing(layer.id(), context, feedback).topographicCrossSection(transect, resolution, band, graphheight, miny, autoformat, tabname)
 
     def save(self, context: QgsProcessingContext, save: Callable[[dict], Any]):
         self.savecall = save
