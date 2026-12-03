@@ -11,7 +11,7 @@ QUtils supports QGIS 3.x (PyQt5) and QGIS 4.x (PyQt6)
   
 **Wrapper Classes:**  
   
-**PointerString** - A str subclass that simply stores the layer pointer string. It simply acts as a centrilised location for the QVariant Hook to register all subclasses as a QString.  
+**PointerString** - A str subclass that simply stores the layer pointer string. It acts as a centrilised location for the QVariant Hook to register all subclasses as a QString.  
 *Valid Pointer String Examples:*
 - A layer id (QgsMapLayer.id())
 - A layer source (QgsMapLayer.source())
