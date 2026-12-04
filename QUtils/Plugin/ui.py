@@ -920,6 +920,7 @@ class AsciiWidget(FeedbackWidget):
         closebutton.clicked.connect(lambda: self._closeTab(tab))
         QTimer.singleShot(0, lambda: self.tabs.setCurrentIndex(self.tabs.indexOf(tab)))
         if isinstance(tab, QUtils.Widgets.FeedbackWidget): #genuinley no clue why just isinstance(tab, FeedbackWidget) doesnt pass... ~> .<~
+            tab.clearlog.hide()
             tab.cancelButton.hide()
             tab.zoomin_button = ToolButton(QSize(tab.wrapbutton.height(), tab.wrapbutton.height()), autoraise=False, tooltip="Zoom In")
             tab.zoomin_button.setArrowType(Qt.ArrowType.UpArrow)
