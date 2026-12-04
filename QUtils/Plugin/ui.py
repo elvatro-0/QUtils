@@ -3,6 +3,7 @@ from qgis.core import Qgis, QgsRasterLayer, QgsSettings, QgsProcessingContext, Q
 from qgis.PyQt.QtWidgets import QAction, QFormLayout, QCheckBox, QTabBar, QComboBox, QFileDialog, QGraphicsBlurEffect
 from qgis.PyQt.QtCore import QPropertyAnimation, QEasingCurve
 from pathlib import Path
+from time import localtime
 import json
 
 import QUtils
@@ -14,6 +15,11 @@ from QUtils.Processing import RasterProcessing, VectorProcessing, is_pointerStr
 __author__ = "Roxanne Minerals"
 __version__ = 1.1
 
+def getTime():
+    minute = localtime().tm_min
+    if minute < 10: minute = "0" + str(minute)
+    return f"{localtime().tm_hour}:{minute}"
+
 def setBarText(text: str, feedback: Feedback):
     if feedback.widget:
         feedback.widget.barpalette.setColor(QPalette.ColorRole.HighlightedText, Color("#1d1d1d"))
@@ -21,10 +27,10 @@ def setBarText(text: str, feedback: Feedback):
         feedback.widget.bar.setValue(100)
         feedback.widget.bar.setFormat(text)
 def ReportError(message: str, feedback: Feedback):
-    feedback.reportError(message)
+    feedback.reportError(f"{getTime()}: {message}")
     feedback.finished.emit(False)
 def ReportWarning(message: str, feedback: Feedback):
-    feedback.pushWarning(message)
+    feedback.pushWarning(f"{getTime()}: {message}")
     setBarText("Warning Raised! Check Error Log!", feedback)
 
 
@@ -320,7 +326,7 @@ class PeakWidget(rasterParmeterWidget):
             "band": self.band.setBand,
             "bins": self.bins.setValue,
             "maximum": lambda value: (self._setMaxValue(value), setattr(self, "_maxsave", value)),
-            "minimum": lambda value: (self.minimum.setValue(value), setattr(self, "_minsave", value)),
+            "minimum": lambda value: (self._setMinvalue(value), setattr(self, "_minsave", value)),
             "y_truncpercent": self.y_truncpercent.setValue,
             "tab_name": self.tabname.setText,
             "show_table": self.showtable.setChecked
@@ -329,13 +335,17 @@ class PeakWidget(rasterParmeterWidget):
         self.maximum.setMinimum(self.minimum.minimum())
         self.maximum.setValue(value)
         self.maximum.setMinimum(self.minimum.value())
+    def _setMinvalue(self, value):
+        self.minimum.setMaximum(self.maximum.maximum())
+        self.minimum.setValue(value)
+        self.minimum.setMaximum(self.maximum.value())
     def _addToProject(self, layers, context):
         super()._addToProject(layers, context)
-        print(self._minsave, self._maxsave)
+        self._layerChanged(self.layer.currentLayer())
         if self._maxsave is not None:
             self._setMaxValue(self._maxsave)
         if self._minsave is not None:
-            self.minimum.setValue(self._minsave)
+            self._setMinvalue(self._minsave)
 
 class CrossSectionWidget(rasterParmeterWidget):
     def __init__(self, *args, **kwargs):
