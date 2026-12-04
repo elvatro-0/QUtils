@@ -1417,3 +1417,11 @@ def lineNumberIcon(colour="#b8b8b8"):
     <text x="-0.35" y="14.79" font-size="8.2">2</text></g>
     </svg>""".encode("utf-8")
     )
+def dropIcon():
+    return svgIcon(
+    b"""<svg width="64" height="64" viewBox="0 0 16.933 16.933" xmlns="http://www.w3.org/2000/svg">
+    <path d="m11.073 .793c5.08.14 5.122.112 5.122 5.093m-10.309 10.309c-5.08-.14-5.093-.142-5.093-5.152m15.402.059c-.14
+    5.08-.142 5.093-5.152 5.093m-10.305-10.309c.14-5.08.142-5.093 5.152-5.093" fill="none" stroke="#ff6de7" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.477"/>
+    <text x="5.194" y="10.97" fill="#ffc73f" font-family="Bahnschrift" font-size="7.88px" style="font-variation-settings:'wdth' 87,'wght' 700" xml:space="preserve">{ }</text>
+    </svg>""", 192
+    )
