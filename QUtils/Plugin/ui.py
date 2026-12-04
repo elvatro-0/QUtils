@@ -1,6 +1,7 @@
 from qgis.gui import QgsMapLayerComboBox, QgsDoubleSpinBox, QgsRasterBandComboBox, QgsCollapsibleGroupBox, QgisInterface
 from qgis.core import Qgis, QgsRasterLayer, QgsSettings, QgsProcessingContext, QgsVectorLayer, QgsMapLayer, QgsProcessingUtils, QgsFeature, QgsTask
-from qgis.PyQt.QtWidgets import QAction, QFormLayout, QCheckBox, QTabBar, QComboBox, QFileDialog
+from qgis.PyQt.QtWidgets import QAction, QFormLayout, QCheckBox, QTabBar, QComboBox, QFileDialog, QGraphicsBlurEffect
+from qgis.PyQt.QtCore import QPropertyAnimation, QEasingCurve
 from pathlib import Path
 import json
 
@@ -206,6 +207,8 @@ class PeakWidget(rasterParmeterWidget):
         self.box.addRow(self.collapsebox)
         self.savekey = "histogram"
         self.savecall = None
+        self._minsave = None
+        self._maxsave = None
 
     def _check_minmaxbuttons(self):
         if not self.layer.currentLayer():
@@ -316,8 +319,8 @@ class PeakWidget(rasterParmeterWidget):
             "layer": lambda path: self.layer.setLayer(layerInProject(path)),
             "band": self.band.setBand,
             "bins": self.bins.setValue,
-            "maximum": self._setMaxValue,
-            "minimum": self.minimum.setValue,
+            "maximum": lambda value: (self._setMaxValue(value), setattr(self, "_maxsave", value)),
+            "minimum": lambda value: (self.minimum.setValue(value), setattr(self, "_minsave", value)),
             "y_truncpercent": self.y_truncpercent.setValue,
             "tab_name": self.tabname.setText,
             "show_table": self.showtable.setChecked
@@ -326,7 +329,13 @@ class PeakWidget(rasterParmeterWidget):
         self.maximum.setMinimum(self.minimum.minimum())
         self.maximum.setValue(value)
         self.maximum.setMinimum(self.minimum.value())
-
+    def _addToProject(self, layers, context):
+        super()._addToProject(layers, context)
+        print(self._minsave, self._maxsave)
+        if self._maxsave is not None:
+            self._setMaxValue(self._maxsave)
+        if self._minsave is not None:
+            self.minimum.setValue(self._minsave)
 
 class CrossSectionWidget(rasterParmeterWidget):
     def __init__(self, *args, **kwargs):
@@ -336,6 +345,7 @@ class CrossSectionWidget(rasterParmeterWidget):
         self.transect.setExcludedProviders(["wms"])
         self.transect.setFilters(Qgis.LayerFilter.LineLayer)
         self.transect.setToolTip("Takes first feature")
+        self.transect.setMinimumHeight(int(self.size().width() * 0.038))
         self.transect.layerChanged.connect(lambda *x: (self._selectionChanged(nochange=True), self._syncLayer()))
         self.transectcheckbox = QCheckBox()
         self.transectcheckbox.setFixedSize(int(self.size().height() * 0.03), int(self.size().height() * 0.03))
@@ -347,9 +357,9 @@ class CrossSectionWidget(rasterParmeterWidget):
         self.transectcheckbox_box.addWidget(self.transectcheckbox)
         self.transectcheckbox_box.addWidget(self.transectcheckbox_label)
         self.transectcheckbox_box.addStretch(1)
-        self.transectbox = QVBoxLayout()
-        self.transectbox.addLayout(self.transectcheckbox_box)
-        self.transectbox.addWidget(self.transect)
+        self.transectbox = QFormLayout()
+        self.transectbox.addRow(self.transectcheckbox_box)
+        self.transectbox.addRow(self.transect)
         self.autoformat = QHBoxLayout()
         buttonsize = QSize(int(self.size().width() * 0.035), int(self.size().width() * 0.035))
         self.autoformat_button = PushButton(buttonsize, icon=QgsApplication.getThemeIcon("/mActionElevationProfile.svg"), tooltip="Auto Scale (set 1:1)")
@@ -739,11 +749,38 @@ class AsciiWidget(FeedbackWidget):
         self.toendbuffer.setWindowOpacity(0)
 
         self.savebutton.clicked.connect(self.save)
-        self.loadbutton.clicked.connect(self.load)
+        self.loadbutton.clicked.connect(self.clickLoad)
         self.cancelButton.clicked.connect(lambda: QTimer.singleShot(0, self._cancel))
         self.feedback.finished.connect(lambda success: QTimer.singleShot(0, lambda: self.newFeedback() if not success else None))
         sys.excepthook = self.sysexcepthook
         self.running = False
+
+        self.setAcceptDrops(True)
+        self.dropeffect = QGraphicsBlurEffect(self)
+        self.dropeffect.setBlurHints(QGraphicsBlurEffect.BlurHint.AnimationHint)
+        self.dropeffect.setBlurRadius(0)
+        self.dropanimation = QPropertyAnimation(self.dropeffect, b"blurRadius", self)
+        self.dropanimation.setDuration(200)
+        self.dropanimation.setStartValue(0)
+        self.dropanimation.setEndValue(2)
+        self.dropanimation.setEasingCurve(QEasingCurve.Type.Linear)
+        self.dropanimation.valueChanged.connect(lambda value: self.repaint())
+        self.setGraphicsEffect(self.dropeffect)
+        for child in self.findChildren(QWidget):
+            child.setAcceptDrops(False)
+        self.dropicon = QLabel(flags=Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowTransparentForInput | Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.dropicon.setPixmap(dropIcon().pixmap(192, 192))
+        self.dropicon.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.dropicon.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.dropicon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.dropiconanimation = QPropertyAnimation(self.dropicon, b"windowOpacity", self)
+        self.dropiconanimation.setDuration(200)
+        self.dropiconanimation.setStartValue(0)
+        self.dropiconanimation.setEndValue(1)
+        self.dropiconanimation.setEasingCurve(QEasingCurve.Type.Linear)
+        self.dropicon.show()
+        self.dropicon.setWindowOpacity(0)
+        self._moveDropIcon()
 
         self.testbutton = PushButton(QSize(int(self.size().height() * 0.04), int(self.size().height() * 0.04)))
         self.testbutton.hide()
@@ -799,24 +836,73 @@ class AsciiWidget(FeedbackWidget):
             json.dump(paramsave, file, indent=1)
         setBarText(f"{Path(path).stem} Saved!", self.feedback)
 
-    def load(self):
+    def clickLoad(self):
         path, _ = QFileDialog.getOpenFileName(self, "Load Parameters", QgsProject.instance().homePath(), "JSON (*.json)")
         if not path: return None
+        self.load(path)
+
+    def load(self, path: str):
         with open(path, "r") as file:
-            paramsave: dict = json.load(file)
             try:
+                paramsave: dict = json.load(file)
                 for i, asciiwidget in enumerate(self.asciiwidgets):
                     if asciiwidget.savekey in paramsave.keys():
                         self.asciipicker.setCurrentIndex(i)
                         break
+                else: raise ValueError()
                 parameters: dict = paramsave[self.currentasciiwidget.savekey]
-            except (KeyError, TypeError, ValueError) as exc:
-                return ReportError(f"Error Parsing json:\n{exc}", self.feedback)
+            except (KeyError, TypeError, ValueError, json.decoder.JSONDecodeError) as exc:
+                return ReportError(f"Error Parsing json:\n{exc.__class__.__name__}: {exc}", self.feedback)
             if not self.currentasciiwidget.load(parameters, self.context):
                 setBarText(f"{self.asciipicker.currentText()} successfully loaded {Path(path).stem}!", self.feedback)
 
+    def _moveDropIcon(self):
+        self.dropicon.raise_()
+        self.dropicon.move(self.x() + self.width() // 2 - self.dropicon.width() // 2, self.y() + self.height() // 2 - self.dropicon.height() // 2)
+
+    def _dropAnimation(self, reverse = False):
+        self._moveDropIcon()
+        end = 0 if reverse else 2
+        self.dropanimation.stop()
+        self.dropiconanimation.stop()
+        self.dropanimation.setStartValue(self.dropanimation.currentValue())
+        self.dropiconanimation.setStartValue(self.dropiconanimation.currentValue())
+        self.dropanimation.setEndValue(end)
+        self.dropiconanimation.setEndValue(end * 0.5)
+        self.dropanimation.start()
+        self.dropiconanimation.start()
+
+    def dragEnterEvent(self, a0):
+        urls = a0.mimeData().urls()
+        if a0.mimeData().hasUrls() and len(urls) == 1 and urls[0].toLocalFile().lower().endswith(".json"):
+            try:
+                with open(urls[0].toLocalFile(), "r") as file:
+                    paramsave: dict = json.load(file)
+                if not any(widget.savekey in paramsave.keys() for widget in self.asciiwidgets):
+                    return None
+            except (OSError, ValueError, TypeError):
+                return None
+            self._dropAnimation()
+            a0.acceptProposedAction()
+
+    def dropEvent(self, a0):
+        self.dropeffect.setEnabled(False)
+        self.dropicon.hide()
+        self.dropicon.setWindowOpacity(0)
+        self._dropAnimation(True)
+        QTimer.singleShot(400, lambda: (self.dropeffect.setEnabled(True), self.dropicon.show()))
+        self.tabs.setCurrentIndex(self.tabs.indexOf(self.tabwidget))
+        self.load(a0.mimeData().urls()[0].toLocalFile())
+
+    def dragLeaveEvent(self, a0):
+        self._dropAnimation(True)
+        return super().dragLeaveEvent(a0)
+
     def addTab(self, tab, name = None):
         super().addTab(tab, name)
+        tab.setAcceptDrops(False)
+        for child in tab.findChildren(QWidget):
+            child.setAcceptDrops(False)
         colour = self.palette().color(QPalette.ColorRole.Text).name()
         buttonsize = int(self.tabs.tabBar().height() * 0.5)
         closebutton = ToolButton(QSize(buttonsize, buttonsize), icon=closeIcon(colour))
@@ -860,6 +946,7 @@ class AsciiWidget(FeedbackWidget):
     def closeEvent(self, a0):
         for widget in self.asciiwidgets:
             widget.close()
+        self.dropicon.close()
         self.feedback.complete()
         self.closed.emit()
         super().closeEvent(a0)
