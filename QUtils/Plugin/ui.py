@@ -63,6 +63,8 @@ class ParameterWidget:
     pass
 
 class AddToProjectButton(PushButton):
+    addedToProject = pyqtSignal(list)
+
     def __init__(self, layers: list[tuple[str | list[str, Any], Callable[[Any], Any]]], widget: ParameterWidget, context: QgsProcessingContext, *args, **kwargs):
         if widget.feedback.widget:
             self.asciiwidget = widget.feedback.widget
@@ -73,11 +75,20 @@ class AddToProjectButton(PushButton):
         self.context = context
         self.widget = widget
         self.clicked.connect(self._addToProject)
-        tooltip = "Add To Project:\n" + "\n".join([Path(layerpath[0]).stem if isinstance(layerpath, list) else Path(layerpath).stem for layerpath, _ in self.layers])
+        widgetname = self.asciiwidget.asciipicker.itemText(self.asciiwidget.asciiwidgets.index(self.widget)) if self.asciiwidget else ""
+        tooltip = f"<b>{widgetname}</b><br>" + "Add To Project:<br>" + "<br>".join([Path(layerpath[0]).stem if isinstance(layerpath, list) else Path(layerpath).stem for layerpath, _ in self.layers])
         self.setToolTip(tooltip)
 
     def _addToProject(self):
-        for layer, call in self.layers:
+        self._runLayers(self.layers)
+        QTimer.singleShot(250, lambda: (self.close(), self.deleteLater()))
+        QTimer.singleShot(250, self._checkOthers)
+        if self.asciiwidget:
+            self.asciiwidget.asciipicker.setCurrentIndex(self.asciiwidget.asciiwidgets.index(self.widget))
+
+    def _runLayers(self, layers: list[tuple[str | list[str, Any], Callable[[Any], Any]]]):
+        _layers: list[str] = []
+        for layer, call in layers:
             if isinstance(layer, list):
                 layerinproject = layerInProject(layer[0])
                 args = layer[1:] if len(layer) > 2 else [layer[1]]
@@ -87,9 +98,10 @@ class AddToProjectButton(PushButton):
                 layerinproject = layerInProject(layer)
                 arg = QgsProject.instance().addMapLayer(QgsProcessingUtils.mapLayerFromString(layer, self.context)).source() if layerinproject is None else layerinproject.source()
             call(arg)
-        QTimer.singleShot(250, lambda: (self.close(), self.deleteLater()))
-        QTimer.singleShot(250, self._checkOthers)
+            _layers.append(layer[0] if isinstance(layer, list) else layer)
+        self.addedToProject.emit(_layers)
         setBarText(f"{Path(layer[0]).stem if isinstance(layer, list) else Path(layer).stem} Successfully Loaded!", self.widget.feedback)
+        return _layers
 
     def _checkOthers(self):
         if not self.asciiwidget:
@@ -101,10 +113,15 @@ class AddToProjectButton(PushButton):
                 if isinstance(layer, list):
                     layer = layer[0]
                 inproject.append(layerInProject(layer))
-            button.setToolTip("\n".join([string for string in button.toolTip().rsplit("\n") if string not in [Path(_layer.source().split("|")[0]).stem for _layer in inproject if _layer is not None]]))
+            button.setToolTip("<br>".join([string for string in button.toolTip().rsplit("<br>") if string not in [Path(_layer.source().split("|")[0]).stem for _layer in inproject if _layer is not None]]))
             if all([bool(_layer is not None) for _layer in inproject]):
+                button.addedToProject.emit(self._runLayers(button.layers))
                 button.close()
                 button.deleteLater()
+
+    def addLayers(self, layers: tuple[str | list[str, Any], Callable[[Any], Any]] | list[tuple[str | list[str, Any], Callable[[Any], Any]]]):
+        if not isinstance(layers, list): layers = [layers]
+        self.layers.extend(layers)
 
 class ParameterWidget(QWidget):
     def __init__(self, layername: str, tabname: str, feedback: Feedback, *args, **kwargs):
@@ -171,7 +188,7 @@ class ParameterWidget(QWidget):
             self.addtoproject_button = AddToProjectButton(addtoproject, self, context)
             self.feedback.widget._bottom.insertWidget(3, self.addtoproject_button)
             self.addtoproject_button.show()
-        return raised
+        return raised, addtoproject
 
     def loadSetters(self) -> dict[str, Callable[[Any], Any]]:
         raise NotImplementedError(f"{type(self).__name__} must implement loadSetters")
@@ -375,13 +392,19 @@ class PeakWidget(rasterParmeterWidget):
         self.minimum.setMaximum(self.maximum.maximum())
         self.minimum.setValue(value)
         self.minimum.setMaximum(self.maximum.value())
-    def _addToProject(self, layers, context):
-        super()._addToProject(layers, context)
+    def _addToProject(self, *layers):
         self._layerChanged(self.layer.currentLayer())
         if self._maxsave is not None:
             self._setMaxValue(self._maxsave)
         if self._minsave is not None:
             self._setMinvalue(self._minsave)
+    def load(self, parameters, context):
+        raised, addtoproject = super().load(parameters, context)
+        if addtoproject:
+            try: self.addtoproject_button.addedToProject.disconnect(self._addToProject)
+            except (TypeError, AttributeError): "nothing to disconnect... ~o.o~"
+            self.addtoproject_button.addedToProject.connect(self._addToProject)
+        return raised, addtoproject
 
 class CrossSectionWidget(rasterParmeterWidget):
     def __init__(self, *args, **kwargs):
@@ -720,6 +743,7 @@ class CrossSectionWidget(rasterParmeterWidget):
         layer: QgsVectorLayer = layerInProject(pathandfeature[0])
         self.transect.setLayer(layer)
         if pathandfeature[1] is not None:
+            print(pathandfeature[1])
             layer.deselect(layer.allFeatureIds())
             layer.select(pathandfeature[1])
             QTimer.singleShot(500, self._selectionChanged)
@@ -899,7 +923,7 @@ class AsciiWidget(FeedbackWidget):
                 parameters: dict = paramsave[self.currentasciiwidget.savekey]
             except (KeyError, TypeError, ValueError, json.decoder.JSONDecodeError) as exc:
                 return ReportError(f"Error Parsing json:\n{exc.__class__.__name__}: {exc}", self.feedback)
-            if not self.currentasciiwidget.load(parameters, self.context):
+            if not self.currentasciiwidget.load(parameters, self.context)[0]:
                 setBarText(f"{self.asciipicker.currentText()} successfully loaded {Path(path).stem}!", self.feedback)
 
     def _moveDropIcon(self):
