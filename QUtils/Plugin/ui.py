@@ -59,6 +59,53 @@ class ToMinMax(QVBoxLayout):
         self.addWidget(self.tomax)
         self.addWidget(self.tomin)
 
+class ParameterWidget:
+    pass
+
+class AddToProjectButton(PushButton):
+    def __init__(self, layers: list[tuple[str | list[str, Any], Callable[[Any], Any]]], widget: ParameterWidget, context: QgsProcessingContext, *args, **kwargs):
+        if widget.feedback.widget:
+            self.asciiwidget = widget.feedback.widget
+        else: self.asciiwidget = False
+        size = self.asciiwidget.savelog.size() if self.asciiwidget else QSize(16, 16)
+        super().__init__(size, *args, icon=QgsApplication.getThemeIcon("/mActionProjectProperties.svg"), **kwargs)
+        self.layers = layers
+        self.context = context
+        self.widget = widget
+        self.clicked.connect(self._addToProject)
+        tooltip = "Add To Project:\n" + "\n".join([Path(layerpath[0]).stem if isinstance(layerpath, list) else Path(layerpath).stem for layerpath, _ in self.layers])
+        self.setToolTip(tooltip)
+
+    def _addToProject(self):
+        for layer, call in self.layers:
+            if isinstance(layer, list):
+                layerinproject = layerInProject(layer[0])
+                args = layer[1:] if len(layer) > 2 else [layer[1]]
+                arg = [QgsProject.instance().addMapLayer(QgsProcessingUtils.mapLayerFromString(layer[0], self.context)).source()] if layerinproject is None else [layerinproject.source()]
+                arg.extend(args)
+            else:
+                layerinproject = layerInProject(layer)
+                arg = QgsProject.instance().addMapLayer(QgsProcessingUtils.mapLayerFromString(layer, self.context)).source() if layerinproject is None else layerinproject.source()
+            call(arg)
+        QTimer.singleShot(250, lambda: (self.close(), self.deleteLater()))
+        QTimer.singleShot(250, self._checkOthers)
+        setBarText(f"{Path(layer[0]).stem if isinstance(layer, list) else Path(layer).stem} Successfully Loaded!", self.widget.feedback)
+
+    def _checkOthers(self):
+        if not self.asciiwidget:
+            return None
+        self.asciiwidget: AsciiWidget
+        for button in [child for child in [self.asciiwidget._bottom.itemAt(index).widget() for index in range(self.asciiwidget._bottom.count())] if isinstance(child, AddToProjectButton) and child is not self]:
+            inproject = []
+            for layer, call in button.layers:
+                if isinstance(layer, list):
+                    layer = layer[0]
+                inproject.append(layerInProject(layer))
+            button.setToolTip("\n".join([string for string in button.toolTip().rsplit("\n") if string not in [Path(_layer.source().split("|")[0]).stem for _layer in inproject if _layer is not None]]))
+            if all([bool(_layer is not None) for _layer in inproject]):
+                button.close()
+                button.deleteLater()
+
 class ParameterWidget(QWidget):
     def __init__(self, layername: str, tabname: str, feedback: Feedback, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -75,7 +122,7 @@ class ParameterWidget(QWidget):
         self.logbox = QVBoxLayout(self.collapsebox)
         self.log = SimpleTextEdit(readOnly=True)
         self.logbox.addWidget(self.log)
-        self.addtoproject_button = PushButton(QSize(int(self.size().width() * 0.035), int(self.size().width() * 0.035)), icon=QgsApplication.getThemeIcon("/mActionProjectProperties.svg"), tooltip="Add Layers To Project")
+        self.addtoproject_button = None
         self.clearing = False
         QgsProject.instance().removeAll.connect(lambda: setattr(self, "clearing", True))
         QgsProject.instance().cleared.connect(lambda: setattr(self, "clearing", False))
@@ -118,24 +165,13 @@ class ParameterWidget(QWidget):
             ReportError(f"Error Parsing json:\n{parambox_}: {param_}\n{exc}", self.feedback)
             raised = True
         if addtoproject and self.feedback.widget:
+            if self.addtoproject_button is not None and not sip.isdeleted(self.addtoproject_button):
+                self.addtoproject_button.close()
+                self.addtoproject_button.deleteLater()
+            self.addtoproject_button = AddToProjectButton(addtoproject, self, context)
             self.feedback.widget._bottom.insertWidget(3, self.addtoproject_button)
-            self.addtoproject_button.clicked.connect(lambda: self._addToProject(addtoproject, context))
             self.addtoproject_button.show()
         return raised
-
-    def _addToProject(self, layers: list[tuple[str | list[str | int], Callable[[Any], Any]]], context: QgsProcessingContext):
-        for layer, call in layers:
-            if isinstance(layer, list):
-                args = layer[1:] if len(layer) > 2 else [layer[1]]
-                arg = [QgsProject.instance().addMapLayer(QgsProcessingUtils.mapLayerFromString(layer[0], context)).source()]
-                arg.extend(args)
-            else:
-                arg = QgsProject.instance().addMapLayer(QgsProcessingUtils.mapLayerFromString(layer, context)).source()
-            call(arg)
-        try: self.addtoproject_button.clicked.disconnect()
-        except (TypeError, AttributeError): "nothing to disconnect... ~o.o~"
-        QTimer.singleShot(250, lambda: (self.box.removeWidget(self.addtoproject_button), self.addtoproject_button.hide()))
-        setBarText(f"{Path(layer[0]).stem if isinstance(layer, list) else Path(layer).stem} Successfully Loaded!", self.feedback)
 
     def loadSetters(self) -> dict[str, Callable[[Any], Any]]:
         raise NotImplementedError(f"{type(self).__name__} must implement loadSetters")
@@ -795,7 +831,7 @@ class AsciiWidget(FeedbackWidget):
         self.testbutton = PushButton(QSize(int(self.size().height() * 0.04), int(self.size().height() * 0.04)))
         self.testbutton.hide()
         self._bottom.insertWidget(0, self.testbutton)
-        self.testbutton.clicked.connect(self.load)
+        self.testbutton.clicked.connect(lambda: "")
 
     def _cancel(self):
         self.newFeedback()
@@ -903,6 +939,7 @@ class AsciiWidget(FeedbackWidget):
         QTimer.singleShot(400, lambda: (self.dropeffect.setEnabled(True), self.dropicon.show()))
         self.tabs.setCurrentIndex(self.tabs.indexOf(self.tabwidget))
         self.load(a0.mimeData().urls()[0].toLocalFile())
+        self.activateWindow()
 
     def dragLeaveEvent(self, a0):
         self._dropAnimation(True)
