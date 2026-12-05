@@ -80,7 +80,7 @@ class AddToProjectButton(PushButton):
         self.setToolTip(tooltip)
 
     def _addToProject(self):
-        self._runLayers(self.layers)
+        self.addedToProject.emit(self._runLayers(self.layers))
         QTimer.singleShot(250, lambda: (self.close(), self.deleteLater()))
         QTimer.singleShot(250, self._checkOthers)
         if self.asciiwidget:
@@ -99,7 +99,6 @@ class AddToProjectButton(PushButton):
                 arg = QgsProject.instance().addMapLayer(QgsProcessingUtils.mapLayerFromString(layer, self.context)).source() if layerinproject is None else layerinproject.source()
             call(arg)
             _layers.append(layer[0] if isinstance(layer, list) else layer)
-        self.addedToProject.emit(_layers)
         setBarText(f"{Path(layer[0]).stem if isinstance(layer, list) else Path(layer).stem} Successfully Loaded!", self.widget.feedback)
         return _layers
 
