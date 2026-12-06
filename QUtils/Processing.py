@@ -1521,7 +1521,7 @@ class RasterProcessing(BaseLayerProcesser):
         line = QgsGeometry.fromPolylineXY(transect)
         steps = line.length() / resolution
         graphdict = {}
-        _min = self.dataProvider().bandStatistics(band).minimumValue
+        _min = dataprovider.bandStatistics(band).minimumValue
         for step in range(int(steps)):
             stepmin = resolution * step
             stepmid = line.interpolate(stepmin + (resolution / 2)).asPoint()
