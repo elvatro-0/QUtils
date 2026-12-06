@@ -1042,18 +1042,18 @@ class AsciiWidget(FeedbackWidget):
         tab.zoomin_button.setDisabled(bool(tab.log.zoomValue() >= 8))
 
     def _closeTab(self, tab: QWidget):
-        if getattr(self, "findwidget", None) is not None and self.tabi == self.tabs.indexOf(tab):
-            self._closefind()
+        nofindclose = not bool(getattr(self, "findwidget", None) is not None and self.tabi == self.tabs.indexOf(tab))
         self.tabs.removeTab(self.tabs.indexOf(tab))
         tab.forceclose = True
         tab.close()
+        self._updatetabs(nofindclose)
 
     def _saveLog(self):
         if self.tabi == self.tabs.indexOf(self.tabwidget):
             return self.save()
         return super()._saveLog()
-    def _updatetabs(self):
-        super()._updatetabs()
+    def _updatetabs(self, nofindclose = False):
+        super()._updatetabs(nofindclose)
         if self.tabi == self.tabs.indexOf(self.tabwidget):
             self._closefind()
     def _appendTextToggle(self, appendobj):

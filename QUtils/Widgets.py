@@ -721,7 +721,7 @@ class FeedbackWidget(QWidget):
             self.tabs.addTab(self.tabwidget, tabname)
             layout = QVBoxLayout(self)
             layout.addWidget(self.tabs)
-            self.tabs.currentChanged.connect(self._updatetabs)
+            self.tabs.currentChanged.connect(lambda *x: self._updatetabs())
             self.tabright = QShortcut(QKeySequence(Qt.Key.Key_Right), self, lambda: self._movetabs(True))
             self.tableft = QShortcut(QKeySequence(Qt.Key.Key_Left), self, lambda: self._movetabs(False))
         self.search = QShortcut(QKeySequence.StandardKey.Find, self, self._findwidget)
@@ -904,11 +904,11 @@ class FeedbackWidget(QWidget):
             return None
         with open(path[0], "w", encoding="utf-8") as f:
             f.write(self._widget.currentlog.toPlainText())
-    def _updatetabs(self):
+    def _updatetabs(self, nofindclose = False):
         tab: FeedbackWidget = self.tabs.widget(self.tabi)
         tab = self if self.tabi == self.tabs.indexOf(self.tabwidget) else tab
         self.currenttab = self if self.tabs.currentIndex() == self.tabs.indexOf(self.tabwidget) else self.tabs.currentWidget()
-        if hasattr(tab, "_closefind"):
+        if hasattr(tab, "_closefind") and not nofindclose:
             self._closefind(True)
         self.tabi = self.tabs.currentIndex()
         self._widget = getattr(self.tabs.currentWidget(), "_widget", self)
@@ -973,6 +973,8 @@ class FeedbackWidget(QWidget):
         self._movetostartendbuffers()
         self._widget.tostartendwidget.raise_()
     def _movetostartendbuffers(self):
+        if sip.isdeleted(self._widget.tostart) or sip.isdeleted(self.toend):
+            return None
         bufferwidth = int(self._widget.currentlog.height() * 0.2)
         bufferheight = int(self._widget.currentlog.height() * 0.2)
         if bufferwidth > self._widget.tostart.width() * 2.5:
