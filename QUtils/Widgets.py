@@ -73,7 +73,8 @@ from qgis.PyQt.QtGui import(
     QTextLength,
     QTextTable,
     QInputEvent,
-    QFontInfo
+    QFontInfo,
+    QPen
 )
 from qgis.utils import iface
 from qgis.PyQt import sip
@@ -136,6 +137,28 @@ class Label(QLabel):
             self.clicked.emit()
         self.pressed = False
         return super().mouseReleaseEvent(ev)
+
+class Border(QWidget):
+    def __init__(self, colour = "#47bbff", width: float = 3, roundness = (10, 10), *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.colour = colour
+        self._width = width
+        self.roundness = roundness
+
+    def paintEvent(self, a0):
+        painter = QPainter(self)
+        pen = QPen(QColor(self.colour), self._width)
+        painter.setPen(pen)
+        h = pen.width() / 2
+        painter.drawRoundedRect(self.rect().adjusted(int(h), int(h), -int(h), -int(h)), self.roundness[0], self.roundness[1])
+
+    def setColour(self, colour: str):
+        self.colour = colour
+        self.repaint()
+    def setWidth(self, width: float):
+        self._width = width
+        self.repaint()
 
 class Highlighter(QSyntaxHighlighter):
     startCount = pyqtSignal()

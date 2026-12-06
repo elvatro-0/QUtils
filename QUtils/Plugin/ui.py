@@ -742,7 +742,6 @@ class CrossSectionWidget(rasterParmeterWidget):
         layer: QgsVectorLayer = layerInProject(pathandfeature[0])
         self.transect.setLayer(layer)
         if pathandfeature[1] is not None:
-            print(pathandfeature[1])
             layer.deselect(layer.allFeatureIds())
             layer.select(pathandfeature[1])
             QTimer.singleShot(500, self._selectionChanged)
@@ -805,6 +804,10 @@ class AsciiWidget(FeedbackWidget):
         self._bottom.addWidget(self.rendering)
         self._bottom.addWidget(self.asciipicker)
         self._bottom.addWidget(self.runbutton)
+
+        for widgetcall, name, icon, args in _parameter_widgets:
+            widget = widgetcall(*(arg() if callable(arg) else arg for arg in args))
+            self.addParameterWidget(widget, name, icon)
         
         self.setObjectName("QUtilsAsciiWidget")
         self.tabs.setTabsClosable(True)
@@ -849,12 +852,44 @@ class AsciiWidget(FeedbackWidget):
         self.dropiconanimation.setEasingCurve(QEasingCurve.Type.Linear)
         self.dropicon.show()
         self.dropicon.setWindowOpacity(0)
+        self.droprect = Border(parent=self, flags=Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowTransparentForInput | Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.droprect.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.droprectanimation = QPropertyAnimation(self.droprect, b"windowOpacity", self)
+        self.droprectanimation.setDuration(200)
+        self.droprectanimation.setStartValue(0)
+        self.droprectanimation.setEndValue(1)
+        self.droprectanimation.setEasingCurve(QEasingCurve.Type.Linear)
+        self.droprect.setWindowOpacity(0)
+        self.droprect.show()
         self._moveDropIcon()
 
         self.testbutton = PushButton(QSize(int(self.size().height() * 0.04), int(self.size().height() * 0.04)))
         self.testbutton.hide()
         self._bottom.insertWidget(0, self.testbutton)
         self.testbutton.clicked.connect(lambda: "")
+
+    def addParameterWidget(self, parameterwidget: QWidget, name: str, icon: QIcon = None):
+        """
+        Requirements:
+        - .run(context: QgsProcessingContext) return Any
+        - .save(context: QgsProcessingContext, Callable: ((dict) -> Any)\n
+            NOTE: the Callable must be called somewhere after .save() is called,
+            passing a dictionary of the parameters. This dict will be saved as a json.
+            Callable(parameters: dict)
+        - .load(parameters: dict, context: QgsProcessingContext) return list[if raised: bool, *Any]
+        - .savekey = str
+        - .feedback = Feedback\n
+            NOTE: Set to the AsciiWidgets feedback on construction, and will be reset to a fresh Feedback object on cancel or error.
+        - .log = QTextLog
+        """
+        self.asciiwidgets.append(parameterwidget)
+        args = [name]
+        if icon: args.insert(0, icon)
+        self.asciipicker.addItem(*args)
+        self.logpage.addWidget(parameterwidget)
+        parameterwidget.hide()
+        parameterwidget.feedback = self.feedback
+
 
     def _cancel(self):
         self.newFeedback()
@@ -926,20 +961,27 @@ class AsciiWidget(FeedbackWidget):
                 setBarText(f"{self.asciipicker.currentText()} successfully loaded {Path(path).stem}!", self.feedback)
 
     def _moveDropIcon(self):
+        self.droprect.raise_()
         self.dropicon.raise_()
-        self.dropicon.move(self.x() + self.width() // 2 - self.dropicon.width() // 2, self.y() + self.height() // 2 - self.dropicon.height() // 2)
+        self.droprect.resize(self.width() - 17, self.height() - 24)
+        self.droprect.move(self.x() + 8, self.y() + (self.geometry().top() - self.frameGeometry().top()) + 12)
+        self.dropicon.move(self.droprect.x() + self.droprect.width() // 2 - self.dropicon.width() // 2, self.droprect.y() + self.droprect.height() // 2 - self.dropicon.height() // 2)
 
     def _dropAnimation(self, reverse = False):
         self._moveDropIcon()
         end = 0 if reverse else 2
         self.dropanimation.stop()
         self.dropiconanimation.stop()
+        self.droprectanimation.stop()
         self.dropanimation.setStartValue(self.dropanimation.currentValue())
         self.dropiconanimation.setStartValue(self.dropiconanimation.currentValue())
+        self.droprectanimation.setStartValue(self.droprectanimation.currentValue())
         self.dropanimation.setEndValue(end)
         self.dropiconanimation.setEndValue(end * 0.5)
+        self.droprectanimation.setEndValue(end * 0.5)
         self.dropanimation.start()
         self.dropiconanimation.start()
+        self.droprectanimation.start()
 
     def dragEnterEvent(self, a0):
         urls = a0.mimeData().urls()
@@ -957,9 +999,11 @@ class AsciiWidget(FeedbackWidget):
     def dropEvent(self, a0):
         self.dropeffect.setEnabled(False)
         self.dropicon.hide()
+        self.droprect.hide()
         self.dropicon.setWindowOpacity(0)
+        self.droprect.setWindowOpacity(0)
         self._dropAnimation(True)
-        QTimer.singleShot(400, lambda: (self.dropeffect.setEnabled(True), self.dropicon.show()))
+        QTimer.singleShot(400, lambda: (self.dropeffect.setEnabled(True), self.dropicon.show(), self.droprect.show()))
         self.tabs.setCurrentIndex(self.tabs.indexOf(self.tabwidget))
         self.load(a0.mimeData().urls()[0].toLocalFile())
         self.activateWindow()
@@ -997,10 +1041,12 @@ class AsciiWidget(FeedbackWidget):
         tab.zoomout_button.setDisabled(bool(tab.log.zoomValue() <= 1))
         tab.zoomin_button.setDisabled(bool(tab.log.zoomValue() >= 8))
 
-    def _closeTab(self, tab):
+    def _closeTab(self, tab: QWidget):
         if getattr(self, "findwidget", None) is not None and self.tabi == self.tabs.indexOf(tab):
             self._closefind()
         self.tabs.removeTab(self.tabs.indexOf(tab))
+        tab.forceclose = True
+        tab.close()
 
     def _saveLog(self):
         if self.tabi == self.tabs.indexOf(self.tabwidget):
@@ -1018,9 +1064,34 @@ class AsciiWidget(FeedbackWidget):
         for widget in self.asciiwidgets:
             widget.close()
         self.dropicon.close()
+        self.droprect.close()
         self.feedback.complete()
         self.closed.emit()
         super().closeEvent(a0)
+
+_parameter_widgets: list[tuple[Callable[..., QWidget], str, QIcon | None, tuple[Callable[[], Any] | Any]] | None] = []
+
+def RegisterParameterWidget(widget: Callable[..., QWidget], name: str, icon: QIcon = None, args: tuple[Callable[[], Any] | Any] = None):
+    """
+    :param widget: Callable that returns a QWidget (be it a function or cls).\n
+        Widget Requirements:
+        - .run(context: QgsProcessingContext) return Any
+        - .save(context: QgsProcessingContext, Callable: ((dict) -> Any)\n
+            NOTE: the Callable must be called somewhere after .save() is called,
+            passing a dictionary of the parameters. This dict will be saved as a json.
+            Callable(parameters: dict)
+        - .load(parameters: dict, context: QgsProcessingContext) return list[if raised: bool, *Any]
+        - .savekey = str
+        - .feedback = Feedback\n
+            NOTE: Set to the AsciiWidgets feedback on construction, and will be reset to a fresh Feedback object on cancel or error.
+            Allows access to AsciiWidgets addTab() through feedback.widget.
+        - .log = QTextLog
+    :param name: The display name of the parameter widget that will show in the Combo Box.
+    :param icon: optional icon for Combo Box.\n
+    :param args: The arguments that will be passed to the widget callable. Any argument in the tuple can be a Callable, and the return item will be passed in place.
+    """
+    if args is None: args = ()
+    _parameter_widgets.append((widget, name, icon, args))
 
 class AsciiWidgetButton(QAction):
     def __init__(self, iface: QgisInterface):
