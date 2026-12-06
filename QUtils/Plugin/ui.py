@@ -558,9 +558,12 @@ class CrossSectionWidget(rasterParmeterWidget):
         size = (maxsum - self.miny.value()) / self.resolution.value()
         self.graphheight.setValue(size)
 
-    def startRunInThread(self, layer, context, feedback, transect, resolution, band, graphheight, miny, autoformat, tabname, noset):
+    def startRunInThread(self, feedback, transect, resolution, band, graphheight, miny, autoformat, tabname, noset):
         if self.clearing: return None
         self.runthread_gen += 1
+        layer = self.layer.currentLayer().clone()
+        context = QgsProcessingContext()
+        context.temporaryLayerStore().addMapLayer(layer)
         gen = self.runthread_gen
         rasterprocessing = RasterProcessing(layer.id(), context, feedback).Clone(False)
         self.task = QgsTask.fromFunction("CrossSection", lambda *x: self.runInThread(rasterprocessing, transect, resolution, band, graphheight, miny, autoformat, tabname, noset, gen), on_finished = self._taskFinished, flags = QgsTask.Flag.Hidden)
@@ -601,7 +604,7 @@ class CrossSectionWidget(rasterParmeterWidget):
         if autoformat:
             feedback = QgsProcessingFeedback()
         if thread:
-            return self.startRunInThread(layer, context, feedback, transect, resolution, band, graphheight, miny, autoformat, tabname, noset)
+            return self.startRunInThread(feedback, transect, resolution, band, graphheight, miny, autoformat, tabname, noset)
         return RasterProcessing(layer.id(), context, feedback).topographicCrossSection(transect, resolution, band, graphheight, miny, autoformat, tabname)
 
     def save(self, context: QgsProcessingContext, save: Callable[[dict], Any]):
@@ -806,6 +809,7 @@ class AsciiWidget(FeedbackWidget):
         self._bottom.addWidget(self.runbutton)
 
         for widgetcall, name, icon, args in _parameter_widgets:
+            if not isinstance(args, tuple): args = (args,)
             widget = widgetcall(*(arg() if callable(arg) else arg for arg in args))
             self.addParameterWidget(widget, name, icon)
         
