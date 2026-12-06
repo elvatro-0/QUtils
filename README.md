@@ -139,7 +139,7 @@ feedback.complete()
 ### QVariant Hook
 
 PyQt converts a Python object to a QString with an exact type == str check and wraps everything else as an opaque PyQt_PyObject. Meaning str subclasses don't get converted to a QString (which is silly if you ask me).  
-However! PyQt also exports a C hook that runs BEFORE that check (pyqt5_/pyqt6_register_to_qvariant_convertor).  
+However! Qt also exports a C hook that runs BEFORE that check (pyqt5_/pyqt6_register_to_qvariant_convertor).  
 The QVariantHook module registers a ctypes callback on that!  
 Instances of those str classes can sit directly in a processing parameter dict (or anything
 else PyQt turns into a QVariant) and Qt receives a QVariant built from your classes designated converter callable.  
