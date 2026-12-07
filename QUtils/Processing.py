@@ -72,7 +72,7 @@ import math
 
 from .Internal.ErrorHandling import QUtilsExceptions
 from .Console import Feedback
-from .Widgets import FeedbackWidget
+from .Widgets import FeedbackWidget, newFeedbackTab
 from .QVariantHook import installPointerString
 from .Internal.Legacy import ListSlicer
 from .Storage import *
@@ -1435,22 +1435,11 @@ class RasterProcessing(BaseLayerProcesser):
             columns = bins // (22 + len(str(bins))) if bins // (22 + len(str(bins))) > 4 else 4
             linestring += f"\n \n{'=♡' * ((bins + len(str(maxsum)) + 1) // 2)}="
             linestring += self.HistogramTable(columns, band, True)
-
-        feedback: Feedback = self.feedback
-        if isinstance(tabname, str) and hasattr(feedback, "widget"):
-            if feedback.widget.withtabs:
-                feedback = Feedback()
-                widget = FeedbackWidget(feedback)
-                widget._setWrap()
-                widget.barpalette.setColor(QPalette.ColorRole.Base, Color("#5F095F"))
-                widget.barpalette.setColor(QPalette.ColorRole.Text, Color("#ECECEC"))
-                widget.bar.setPalette(widget.barpalette)
-                widget.bar.setValue(0)
-                widget.bar.setFormat(f"{self.name()}@{band} Histogram")
-                setattr(self, f"tabfeedback@{band}", feedback)
-                self.feedback.widget.addTab(widget, tabname)
-            else:
-                feedback.pushWarning("FeedbackWidget initialised without tabs")
+        
+        feedback, widget, tab = newFeedbackTab(self.feedback, tabname, Color("#5F095F"), f"{self.name()}@{band} Histogram", Color("#ECECEC"))
+        if tab:
+            widget.addTab(tab)
+            setattr(self, f"tabfeedback@{band}", feedback)
 
         feedback.pushInfo(f"{'=♡' * 35}=")
         feedback.pushCommandInfo(linestring)
@@ -1501,21 +1490,7 @@ class RasterProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
 
     def topographicCrossSection(self, transect: Iterable[QgsPointXY], resolution: float, band: int = 1, graphheight: int = 29, minY: float = None, returndict = False, tabname: str = None):
-        feedback: Feedback = self.feedback
-        newtab = False
-        if isinstance(tabname, str) and hasattr(feedback, "widget"):
-            if feedback.widget.withtabs:
-                feedback = Feedback()
-                widget = FeedbackWidget(feedback)
-                widget._setWrap()
-                widget.barpalette.setColor(QPalette.ColorRole.Base, Color("#5F095F"))
-                widget.barpalette.setColor(QPalette.ColorRole.Text, Color("#ECECEC"))
-                widget.bar.setPalette(widget.barpalette)
-                widget.bar.setValue(0)
-                widget.bar.setFormat(f"{self.name()} Cross-Section")
-                newtab = True
-            else:
-                feedback.pushWarning("FeedbackWidget initialised without tabs")
+        feedback, widget, newtab = newFeedbackTab(self.feedback, tabname, Color("#5F095F"), f"{self.name()} Cross-Section", Color("#ECECEC"))
 
         dataprovider = QgsProviderRegistry.instance().createProvider(self.providerType(), self.source(), QgsDataProvider.ProviderOptions())
         line = QgsGeometry.fromPolylineXY(transect)
@@ -1547,7 +1522,7 @@ class RasterProcessing(BaseLayerProcesser):
             linestring += "\n····m"
             feedback.pushCommandInfo(linestring)
             if newtab:
-                self.feedback.widget.addTab(widget, tabname)
+                widget.addTab(newtab, tabname)
         return self
 
     def xyToColRow(self, x: float, y: float):

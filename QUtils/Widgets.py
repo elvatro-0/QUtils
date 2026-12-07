@@ -1370,6 +1370,29 @@ class FeedbackWidget(QWidget):
         widget.show()
         widget.activateWindow()
 
+def newFeedbackTab(feedback: Feedback, tabname: str | None, barcolour: QColor = None, bartext: str = None, bartextcolour: QColor = None, wrap = False) -> tuple[Feedback, FeedbackWidget | None, FeedbackWidget | Literal[False]]:
+    from .Console import Feedback
+    if not isinstance(feedback, Feedback):
+        return feedback, None, False
+    elif feedback.widget is None:
+        print("Feedback has no FeedbackWidget!")
+        return feedback, None, False
+    elif not feedback.widget.withtabs:
+        feedback.pushWarning("FeedbackWidget initialised without tabs")
+        return feedback, feedback.widget, False
+    elif tabname is None:
+        return feedback, feedback.widget, False
+    _widget = feedback.widget
+    feedback = Feedback()
+    widget = FeedbackWidget(feedback, tabname=tabname)
+    if not wrap: widget._setWrap()
+    widget.barpalette.setColor(QPalette.ColorRole.Base, barcolour)
+    widget.barpalette.setColor(QPalette.ColorRole.Text, bartextcolour)
+    widget.bar.setPalette(widget.barpalette)
+    widget.bar.setValue(0)
+    widget.bar.setFormat(bartext)
+    return feedback, _widget, widget
+
 #========================================================================================================#
 #------------------------------------------------Icons---------------------------------------------------#
 #===============================================>      <=================================================#
