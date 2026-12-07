@@ -1492,16 +1492,16 @@ class RasterProcessing(BaseLayerProcesser):
     def topographicCrossSection(self, transect: Iterable[QgsPointXY], resolution: float, band: int = 1, graphheight: int = 29, minY: float = None, returndict = False, tabname: str = None):
         feedback, widget, newtab = newFeedbackTab(self.feedback, tabname, Color("#5F095F"), f"{self.name()} Cross-Section", Color("#ECECEC"))
 
-        dataprovider = QgsProviderRegistry.instance().createProvider(self.providerType(), self.source(), QgsDataProvider.ProviderOptions())
+        self.dataprovider = QgsProviderRegistry.instance().createProvider(self.providerType(), self.source(), QgsDataProvider.ProviderOptions())
         line = QgsGeometry.fromPolylineXY(transect)
         steps = line.length() / resolution
         graphdict = {}
-        _min = dataprovider.bandStatistics(band).minimumValue
+        _min = self.dataprovider.bandStatistics(band).minimumValue
         for step in range(int(steps)):
             stepmin = resolution * step
             stepmid = line.interpolate(stepmin + (resolution / 2)).asPoint()
             stepmax = resolution * (step + 1)
-            pixel = dataprovider.identify(stepmid, Qgis.RasterIdentifyFormat.Value)
+            pixel = self.dataprovider.identify(stepmid, Qgis.RasterIdentifyFormat.Value)
             elevation = pixel.results()[band]
             elevation = _min if elevation is None else elevation
             graphdict[(stepmin, stepmax)] = elevation
@@ -1511,7 +1511,7 @@ class RasterProcessing(BaseLayerProcesser):
         if returndict:
             if not steps.is_integer():
                 remainder = resolution * (steps - int(steps))
-                remainder_pixel = dataprovider.identify(line.interpolate(line.length()).asPoint(), Qgis.RasterIdentifyFormat.Value)
+                remainder_pixel = self.dataprovider.identify(line.interpolate(line.length()).asPoint(), Qgis.RasterIdentifyFormat.Value)
                 remainder_elevation = remainder_pixel.results()[band]
                 remainder_elevation = _min if remainder_elevation is None else remainder_elevation
                 graphdict[(_max, _max + remainder)] = remainder_elevation
