@@ -778,8 +778,8 @@ class VectorProcessing(BaseLayerProcesser):
             return FeatureProcessing(self, self.context, self.feedback, request=request)
         return FeatureProcessing(self.getFeatures(), self.context, self.feedback, request=request)
 
-    def Feature(self):
-        return self.Features()._firstfeature
+    def Feature(self) -> QgsFeature | None:
+        return next(self.getFeatures(), None)
 
     #======================================================#
 
