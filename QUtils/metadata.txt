@@ -7,7 +7,7 @@ about=QUtils is a PyQGIS helper library that provides a fluent interface for run
 	Custom Algorithms are also wrapped as Processing Algorithms for use within the UI!
 	For more info, check out the homepage and README!
 
-version=1.1.3
+version=1.1.4
 author=Roxanne Minerals
 email=roxanneminerals.business@gmail.com
 
@@ -19,7 +19,25 @@ tags=processing, python, pyQGIS, vector, raster
 icon=QUtils-Icon.png
 hasProcessingProvider=yes
 
-changelog=1.1.3
+changelog=1.1.4
+	Added:
+	Added drag and drop for parameter json files;
+	Removed the clear log button from the Ascii Viewer tabs;
+	Add To Project buttons in the Ascii Viewer now update other Add To Project Buttons, so layer dependent parameters get updated correctly;
+	Added Up and Down Key Shortcut to the Ascii Viewer that changes the current parameter widget;
+	Added current time to Ascii Viewer Error Logs.
+
+	Fixed:
+	Running updates to the Ascii Viewers Cross Section Minimum Elevation To Layer Min button now (should) no longer sometimes crash QGIS...
+	Fixed Ascii Viewers Histogram X-Axis min and max not setting correctly on new layer loads;
+	Fixed the find widget in the Ascii Viewer not updating correctly on tab closing.
+
+	Release:
+	https://github.com/elvatro-0/QUtils/releases/tag/v1.1.4
+
+	=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=
+
+	1.1.3
 	Added:
 	Added saving and loading of parameters as a json to the Ascii Viewer:
 	When loading parameters, any layer that exists as the saved file path but isn't in the project will give you the option to Add Layers To Project with a button at the bottom;
