@@ -917,6 +917,7 @@ class AsciiWidget(FeedbackWidget):
         self.running = False
 
     def newFeedback(self):
+        from QUtils.Console import Feedback
         self.feedback = Feedback()
         self.feedback.widget = self
         self.context.setFeedback(self.feedback)
