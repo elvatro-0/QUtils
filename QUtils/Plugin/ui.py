@@ -81,7 +81,7 @@ class AddToProjectButton(PushButton):
 
     def _addToProject(self):
         self.addedToProject.emit(self._runLayers(self.layers))
-        QTimer.singleShot(250, lambda: (self.close(), self.deleteLater()))
+        QTimer.singleShot(250, lambda: (self.close(), self.deleteLater()) if not sip.isdeleted(self) else None)
         QTimer.singleShot(250, self._checkOthers)
         if self.asciiwidget:
             self.asciiwidget.asciipicker.setCurrentIndex(self.asciiwidget.asciiwidgets.index(self.widget))
