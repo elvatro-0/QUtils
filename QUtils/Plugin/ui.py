@@ -784,6 +784,8 @@ class AsciiWidget(FeedbackWidget):
         self.wrapbutton.hide()
         self.runbutton = PushButton(QSize(int(self.size().width() * 0.07), int(self.size().height() * 0.04)), "Run")
         self.runbutton.clicked.connect(self.run)
+        self.uparrows_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Up), self, lambda: self._changeCurrentParameter(-1))
+        self.downarrow_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Down), self, lambda: self._changeCurrentParameter(1))
 
         self.peakwidget = PeakWidget(self.feedback)
         self.crosssectionwidget = CrossSectionWidget(self.feedback)
@@ -894,6 +896,13 @@ class AsciiWidget(FeedbackWidget):
         parameterwidget.hide()
         parameterwidget.feedback = self.feedback
 
+    def _changeCurrentParameter(self, updown: Literal[1, -1]):
+        if self.asciipicker.currentIndex() == 0 and updown == -1:
+            self.asciipicker.setCurrentIndex(self.asciipicker.count() - 1)
+        elif self.asciipicker.currentIndex() == self.asciipicker.count() - 1 and updown == 1:
+            self.asciipicker.setCurrentIndex(0)
+        else:
+            self.asciipicker.setCurrentIndex(self.asciipicker.currentIndex() + updown)
 
     def _cancel(self):
         self.newFeedback()
@@ -1058,7 +1067,11 @@ class AsciiWidget(FeedbackWidget):
         return super()._saveLog()
     def _updatetabs(self, nofindclose = False):
         super()._updatetabs(nofindclose)
+        self.uparrows_shortcut.setEnabled(False)
+        self.downarrow_shortcut.setEnabled(False)
         if self.tabi == self.tabs.indexOf(self.tabwidget):
+            self.uparrows_shortcut.setEnabled(True)
+            self.downarrow_shortcut.setEnabled(True)
             self._closefind()
     def _appendTextToggle(self, appendobj):
         if self.tabi == self.tabs.indexOf(self.tabwidget):
