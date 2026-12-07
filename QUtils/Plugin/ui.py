@@ -832,6 +832,7 @@ class AsciiWidget(FeedbackWidget):
         self.feedback.finished.connect(lambda success: QTimer.singleShot(0, lambda: self.newFeedback() if not success else None))
         sys.excepthook = self.sysexcepthook
         self.running = False
+        self.do_autotabupdate = True
 
         self.setAcceptDrops(True)
         self.dropeffect = QGraphicsBlurEffect(self)
@@ -1055,18 +1056,22 @@ class AsciiWidget(FeedbackWidget):
         tab.zoomin_button.setDisabled(bool(tab.log.zoomValue() >= 8))
 
     def _closeTab(self, tab: QWidget):
-        nofindclose = not bool(getattr(self, "findwidget", None) is not None and self.tabi == self.tabs.indexOf(tab))
+        iscurrent = bool(getattr(self, "findwidget", None) is not None and self.tabi == self.tabs.indexOf(tab))
+        self.do_autotabupdate = False
         self.tabs.removeTab(self.tabs.indexOf(tab))
+        self.do_autotabupdate = True
+        if iscurrent:
+            self._updatetabs(tab)
         tab.forceclose = True
         tab.close()
-        self._updatetabs(nofindclose)
 
     def _saveLog(self):
         if self.tabi == self.tabs.indexOf(self.tabwidget):
             return self.save()
         return super()._saveLog()
-    def _updatetabs(self, nofindclose = False):
-        super()._updatetabs(nofindclose)
+    def _updatetabs(self, settab = None):
+        if not self.do_autotabupdate: return None
+        super()._updatetabs(settab)
         self.uparrows_shortcut.setEnabled(False)
         self.downarrow_shortcut.setEnabled(False)
         if self.tabi == self.tabs.indexOf(self.tabwidget):

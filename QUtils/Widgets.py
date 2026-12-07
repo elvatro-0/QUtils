@@ -904,12 +904,13 @@ class FeedbackWidget(QWidget):
             return None
         with open(path[0], "w", encoding="utf-8") as f:
             f.write(self._widget.currentlog.toPlainText())
-    def _updatetabs(self, nofindclose = False):
+    def _updatetabs(self, settab: QWidget = None):
         tab: FeedbackWidget = self.tabs.widget(self.tabi)
         tab = self if self.tabi == self.tabs.indexOf(self.tabwidget) else tab
+        if settab is not None: tab = settab
         self.currenttab = self if self.tabs.currentIndex() == self.tabs.indexOf(self.tabwidget) else self.tabs.currentWidget()
-        if hasattr(tab, "_closefind") and not nofindclose:
-            self._closefind(True)
+        if hasattr(tab, "_closefind"):
+            self._closefind(True, settab)
         self.tabi = self.tabs.currentIndex()
         self._widget = getattr(self.tabs.currentWidget(), "_widget", self)
         if hasattr(self, "findline"):
@@ -1167,11 +1168,12 @@ class FeedbackWidget(QWidget):
     def _findenter(self):
         if self._widget.currentlog.textCursor().selectionStart() not in self._widget.highlight.positions:
             self._find(False)
-    def _closefind(self, maintaintext=False):
+    def _closefind(self, maintaintext=False, tab = None):
         if getattr(self, "findwidget", None) is not None:
-            tab = self
-            if self.withtabs:
-                tab = self.tabs.widget(self.tabi) if self.tabi != self.tabs.indexOf(self.tabwidget) else self
+            if tab is None:
+                tab = self
+                if self.withtabs:
+                    tab = self.tabs.widget(self.tabi) if self.tabi != self.tabs.indexOf(self.tabwidget) else self
             tab.findline_save = self.findline.text()
             if not maintaintext:
                 tab.findopen = False
