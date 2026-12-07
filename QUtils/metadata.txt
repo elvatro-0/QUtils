@@ -25,7 +25,8 @@ changelog=1.1.4
 	Removed the clear log button from the Ascii Viewer tabs;
 	Add To Project buttons in the Ascii Viewer now update other Add To Project Buttons, so layer dependent parameters get updated correctly;
 	Added Up and Down Key Shortcut to the Ascii Viewer that changes the current parameter widget;
-	Added current time to Ascii Viewer Error Logs.
+	Added current time to Ascii Viewer Error Logs;
+	Added RegisterParameterWidget hook to add any parameter widget to the Ascii Viewer at plugin load.
 
 	Fixed:
 	Running updates to the Ascii Viewers Cross Section Minimum Elevation To Layer Min button now (should) no longer sometimes crash QGIS...
