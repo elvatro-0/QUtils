@@ -536,8 +536,8 @@ class CrossSectionWidget(rasterParmeterWidget):
             return None
         context = QgsProcessingContext()
         context.setProject(QgsProject.instance())
-        self.runthread_debouncer.addTime(100)
-        self.runthread_debouncer.singleShot(100, lambda: self.run(context, True, 1, noset, True))
+        self.runthread_debouncer.addTime(250)
+        self.runthread_debouncer.singleShot(250, lambda: self.run(context, True, 1, noset, True))
 
     def _runAutoMin(self, topodict: dict, noset = False):
         if topodict is None:
