@@ -102,7 +102,14 @@ class PointerString(str):
 class SelectedLayers(list[QgsMapLayer]):
     def __getitem__(self, index: int) -> PointerString:
         from .Processing import PointerString
-        return PointerString(super().__getitem__(index).id())
+        result = super().__getitem__(index)
+        if isinstance(index, slice):
+            return SelectedLayers(result)
+        return PointerString(result.id())
+    def __iter__(self):
+        from .Processing import PointerString
+        for layer in super().__iter__():
+            yield PointerString(layer.id())
 
 def currentLayers(asmap = False) -> SelectedLayers | list[QgsMapLayer]:
     if asmap: return iface.layerTreeView().selectedLayers()
@@ -116,6 +123,32 @@ def mapLayersByName(name: str, asmap = False):
     if not layers: return None
     if len(layers) == 1: return layers[0]
     return layers
+
+class MapLayersByName(dict[str, QgsMapLayer | PointerString | list[QgsMapLayer | PointerString]]):
+    def __init__(self, iterable: Iterable[QgsMapLayer], asmap = False):
+        layers = []
+        names = []
+        for layer in iterable:
+            if layer.name() in names: continue
+            layers.append((layer.name(), mapLayersByName(layer.name(), asmap)))
+            names.append(layer.name())
+        super().__init__(layers)
+
+def mapLayerFromString(string: str, context: QgsProcessingContext):
+    return QgsProcessingUtils.mapLayerFromString(string, context)
+
+def consolidateLayers(layers: Iterable[QgsMapLayer | str], asmap = False):
+    context = QgsProcessingContext()
+    context.setProject(QgsProject.instance())
+    for layer in layers:
+        if asmap and isinstance(layer, str):
+            layer = mapLayerFromString(layer, context)
+        if not asmap and isinstance(layer, QgsMapLayer):
+            layer = layer.id()
+        yield layer
+
+def mapLayers(asmap = False) -> dict[str, QgsMapLayer | PointerString | list[QgsMapLayer | PointerString]]:
+    return MapLayersByName(consolidateLayers(QgsProject.instance().layerStore().mapLayers(), True), asmap)
 
 def layerInProject(path: str) -> QgsMapLayer | None:
     for layer in QgsProject.instance().mapLayers().values():
