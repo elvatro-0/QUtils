@@ -31,35 +31,35 @@ class Feedback(QgsProcessingFeedback):
     def _log(self, text, style, printtoconsole = False):
         if printtoconsole:
             print(text, file=sys.stderr)
-        self.messageLogged.emit(text, style)
+        self.messageLogged.emit(str(text), style)
 
     def pushInfo(self, info):
-        super().pushInfo(info)
+        super().pushInfo(str(info))
         style = "{}"
         self._log(info, style)
 
     def pushWarning(self, warning):
-        super().pushWarning(warning)
+        super().pushWarning(str(warning))
         style = '<span style="color:#b8860b">{}</span>'
         self._log(warning, style, True)
 
     def pushCommandInfo(self, info):
-        super().pushCommandInfo(info)
+        super().pushCommandInfo(str(info))
         style = f'<span style="font-family:\'{QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()}\'; white-space:pre">{{}}</span>'
         self._log(info, style)
 
     def pushDebugInfo(self, info):
-        super().pushDebugInfo(info)
+        super().pushDebugInfo(str(info))
         style = '<span style="color:#777">{}</span>'
         self._log(info, style)
 
     def pushConsoleInfo(self, info):
-        super().pushConsoleInfo(info)
+        super().pushConsoleInfo(str(info))
         style = f'<span style="font-family:\'{QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()}\'; color:#777; white-space:pre">{{}}</span>'
         self._log(info, style, True)
 
     def reportError(self, error, fatalError=False):
-        super().reportError(error, fatalError)
+        super().reportError(str(error), fatalError)
         style = '<span style="color:red">{}</span>'
         self._log(error, style, True)
 
@@ -116,8 +116,6 @@ def mapLayersByName(name: str, asmap = False):
     if not layers: return None
     if len(layers) == 1: return layers[0]
     return layers
-
-    
 
 def layerInProject(path: str) -> QgsMapLayer | None:
     for layer in QgsProject.instance().mapLayers().values():
