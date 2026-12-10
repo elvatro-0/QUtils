@@ -128,12 +128,12 @@ def NewFields(fields: tuple[str, str | QtCore.QMetaType.Type] | list[tuple[str, 
 
 #if deep layer cloning already existed, this would be much simpler... ~⪖ ‸⪕~
 @QUtilsExceptions.ErrorHandling
-def CloneLayer(layer: QgsMapLayer | QgsVectorLayer | QgsRasterLayer | str, context: QgsProcessingContext, feedback: QgsProcessingFeedback, printfeedback: bool = True):
+def CloneLayer(layer: QgsMapLayer | QgsVectorLayer | QgsRasterLayer | str, context: QgsProcessingContext, feedback: QgsProcessingFeedback, printfeedback: bool = True) -> QgsVectorLayer | QgsRasterLayer:
     """Deep cloning returning a new layer"""
     if isinstance(layer, str):
         layer = QgsProcessingUtils().mapLayerFromString(str(layer), context) if is_pointerStr(layer, context) else QUtilsExceptions.CriticalError("input layer str is not layer pointer string.")
     if isinstance(layer.dataProvider(), QgsRasterDataProvider):
-        clone = QgsProcessingUtils().mapLayerFromString(
+        clone: QgsRasterLayer = QgsProcessingUtils().mapLayerFromString(
             processing.run(
                 "gdal:translate", {
                     'INPUT':layer.id(),
@@ -152,9 +152,16 @@ def CloneLayer(layer: QgsMapLayer | QgsVectorLayer | QgsRasterLayer | str, conte
             context
         )
         clone.setName(f"{layer.name()}_clone")
-        feedback.pushInfo(f"Result: {clone.name()}_{clone.id()}") if printfeedback else None
+        feedback.pushInfo(f"Clone Result: {clone.name()}_{clone.id()}") if printfeedback else None
+        return clone
     elif isinstance(layer.dataProvider(), QgsVectorDataProvider):
-        clone = NewVectorLayer(layer.wkbType(), context, f"{layer.name()}_clone", "disable_id_generation=true")
+        if layer.providerType() == "memory":
+            clone: QgsVectorLayer = layer.clone()
+            clone.setName(f"{layer.name()}_clone")
+            context.temporaryLayerStore().addMapLayer(clone)
+            feedback.pushInfo(f"Clone Result: {clone.id()}") if printfeedback else None
+            return clone
+        clone = NewVectorLayer(layer.wkbType(), context, f"{layer.name()}_clone")
         clone.startEditing()
         clone.setCrs(layer.crs())
         clone.dataProvider().addAttributes(layer.fields())
@@ -171,9 +178,8 @@ def CloneLayer(layer: QgsMapLayer | QgsVectorLayer | QgsRasterLayer | str, conte
         clone.setOpacity(layer.opacity())
         clone.setScaleBasedVisibility(layer.hasScaleBasedVisibility())
         clone.commitChanges()
-        feedback.pushInfo(f"Result: {clone.id()}") if printfeedback else None
-
-    return clone
+        feedback.pushInfo(f"Clone Result: {clone.id()}") if printfeedback else None
+        return clone
 
 def PrettyNumber(number: int | float, ndigits: int = 3) -> str:
     number = round(number) + 0.0 if (1000 - 5 * 10 ** (2 - ndigits)) <= abs(number) < 1000 else number + 0.0
@@ -1124,13 +1130,13 @@ class FeatureProcessing:
         self.context.temporaryLayerStore().removeMapLayer(self.featurestore.id())
 
     def updatemNextFeatureId(self):
-        self.featurestore.startEditing()
-        self.featurestore.dataProvider().addFeature(QgsFeature())
-        self.featurestore.commitChanges()
-        mNextFeatureId[self.featurestore.id()] = max(self.featurestore.allFeatureIds())
-        self.featurestore.startEditing()
-        self.featurestore.dataProvider().deleteFeatures([max(self.featurestore.allFeatureIds())])
-        self.featurestore.commitChanges()
+        store = self.featurestore.clone()
+        store.startEditing()
+        store.dataProvider().addFeature(QgsFeature())
+        store.commitChanges()
+        mNextFeatureId[self.featurestore.id()] = max(store.allFeatureIds())
+        self.context.temporaryLayerStore().removeMapLayer(store.id())
+        store.deleteLater()
 
     #-------------------------------------------------------#
     #>>>>>>>>>  Feature List to Vector Conversion  <<<<<<<<<#
