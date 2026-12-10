@@ -7,7 +7,7 @@ about=QUtils is a PyQGIS helper library that provides a fluent interface for run
 	Custom Algorithms are also wrapped as Processing Algorithms for use within the UI!
 	For more info, check out the homepage and README!
 
-version=1.1.4
+version=1.1.5
 author=Roxanne Minerals
 email=roxanneminerals.business@gmail.com
 
@@ -19,7 +19,27 @@ tags=processing, python, pyQGIS, vector, raster
 icon=QUtils-Icon.png
 hasProcessingProvider=yes
 
-changelog=1.1.4
+changelog=1.1.5
+	Added:
+	VectorProcessing.Feature() now runs next(self.getFeatures(), None), instead of running through FeatureProcessings container constructor path just to get the first feature.... Why did i do that...?;
+	Abstracted RasterProcessings peak() and topographicCrossSection() tab creation operation into newFeedbackTab() function in Widgets module;
+	Added a check to CloneLayers vector branch for memory providers since they can be deep cloned with the providers .clone() method;
+	FeatureProcessings updatemNextFeatureId() method adds a probe feature to a clone instead of the actual container now, to prevent a gap in ids;
+	Added loadLayer() to load individual layers into the project;
+	Added mapLayersByName() which wraps QgsProject.instance().layerStore().mapLayersByName(). If only one layer has that name it returns that layer instead of a list with one item. Returns either a PointerString or QgsMapLayer.
+	Log messages are now converted to strings (str()) in Feedback.
+
+	Fixed:
+	Fixed CrossSectionWidgets _autoMins run debounce being too short causing run to fire too many times and pushing a wrapped C/C++ object has been deleted error;
+	Fixed AddToProjectButton sometimes pushing a wrapped C/C++ object has been deleted error during button closing;
+	Fixed find widget not updating correctly on tab closing in AsciiWidget.... again ~⪖ ‸⪕~;
+
+	Release:
+	https://github.com/elvatro-0/QUtils/releases/tag/v1.1.5
+
+	=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=♡=
+
+	1.1.4
 	Added:
 	Added drag and drop for parameter json files;
 	Removed the clear log button from the Ascii Viewer tabs;
