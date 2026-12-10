@@ -77,6 +77,14 @@ def loadLayers(context: QgsProcessingContext):
     for layer, detials in context.layersToLoadOnCompletion().items():
         detials.project.addMapLayer(QgsProcessingUtils.mapLayerFromString(layer, context))
 
+def loadLayer(layer: str | QgsMapLayer, name: str = None, context: QgsProcessingContext = None):
+    """context is only needed when str"""
+    if isinstance(layer, str):
+        if not context: return None
+        layer = QgsProcessingUtils.mapLayerFromString(layer, context)
+    if name: layer.setName(name)
+    return QgsProject.instance().addMapLayer(layer)
+
 def createContextAndFeedback(showwidget = True, withtabs = False):
     context = QgsProcessingContext()
     context.setProject(QgsProject.instance())
@@ -101,6 +109,15 @@ def currentLayers(asmap = False) -> SelectedLayers | list[QgsMapLayer]:
     return SelectedLayers(iface.layerTreeView().selectedLayers())
 def currentLayer(asmap = False) -> PointerString | QgsMapLayer:
     return currentLayers(asmap)[0]
+
+def mapLayersByName(name: str, asmap = False):
+    layers = QgsProject.instance().layerStore().mapLayersByName(name)
+    if not asmap: layers = SelectedLayers(layers)
+    if not layers: return None
+    if len(layers) == 1: return layers[0]
+    return layers
+
+    
 
 def layerInProject(path: str) -> QgsMapLayer | None:
     for layer in QgsProject.instance().mapLayers().values():
