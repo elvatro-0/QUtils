@@ -1374,13 +1374,13 @@ def newFeedbackTab(feedback: Feedback, tabname: str | None, barcolour: QColor = 
     from .Console import Feedback
     if not isinstance(feedback, Feedback):
         return feedback, None, False
+    elif tabname is None:
+        return feedback, feedback.widget, False
     elif feedback.widget is None:
         print("Feedback has no FeedbackWidget!")
         return feedback, None, False
     elif not feedback.widget.withtabs:
         feedback.pushWarning("FeedbackWidget initialised without tabs")
-        return feedback, feedback.widget, False
-    elif tabname is None:
         return feedback, feedback.widget, False
     _widget = feedback.widget
     feedback = Feedback()
