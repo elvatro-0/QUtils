@@ -889,6 +889,7 @@ class AsciiWidget(FeedbackWidget):
         - .savekey = str
         - .feedback = Feedback\n
             NOTE: Set to the AsciiWidgets feedback on construction, and will be reset to a fresh Feedback object on cancel or error.
+            Allows access to AsciiWidgets addTab() through feedback.widget.
             You don't necessarily have to explicitly set feedback as an attribute, as it will be ducktyped anyway.  
         - .log = QTextEdit
         """
@@ -1111,6 +1112,7 @@ def RegisterParameterWidget(widget: Callable[..., QWidget], name: str, icon: QIc
         - .savekey = str
         - .feedback = Feedback\n
             NOTE: Set to the AsciiWidgets feedback on construction, and will be reset to a fresh Feedback object on cancel or error.
+            Allows access to AsciiWidgets addTab() through feedback.widget.
             You don't necessarily have to explicitly set feedback as an attribute, as it will be ducktyped anyway.  
         - .log = QTextEdit
     :param name: The display name of the parameter widget that will show in the Combo Box.
