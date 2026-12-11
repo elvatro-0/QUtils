@@ -870,7 +870,7 @@ class AsciiWidget(FeedbackWidget):
         self.droprect.show()
         self._moveDropIcon()
 
-        _ascii_widget = self
+        _ascii_widget[0] = self
 
         self.testbutton = PushButton(QSize(int(self.size().height() * 0.04), int(self.size().height() * 0.04)))
         self.testbutton.hide()
@@ -1090,7 +1090,7 @@ class AsciiWidget(FeedbackWidget):
     def closeEvent(self, a0):
         for widget in self.asciiwidgets:
             widget.close()
-        _ascii_widget = None
+        _ascii_widget[0] = None
         self.dropicon.close()
         self.droprect.close()
         self.feedback.complete()
@@ -1122,11 +1122,11 @@ def RegisterParameterWidget(widget: Callable[..., QWidget], name: str, icon: QIc
     if args is None: args = ()
     _parameter_widgets.append((widget, name, icon, args))
 
-_ascii_widget: AsciiWidget = None
+_ascii_widget = [None]
 
 def getAsciiWidget() -> AsciiWidget | None:
     """Gets current Ascii Viewer Widget"""
-    return _ascii_widget
+    return _ascii_widget[0]
 
 class AsciiWidgetButton(QAction):
     def __init__(self, iface: QgisInterface):
