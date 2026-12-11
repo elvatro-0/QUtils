@@ -870,6 +870,8 @@ class AsciiWidget(FeedbackWidget):
         self.droprect.show()
         self._moveDropIcon()
 
+        _ascii_widget = self
+
         self.testbutton = PushButton(QSize(int(self.size().height() * 0.04), int(self.size().height() * 0.04)))
         self.testbutton.hide()
         self._bottom.insertWidget(0, self.testbutton)
@@ -887,7 +889,8 @@ class AsciiWidget(FeedbackWidget):
         - .savekey = str
         - .feedback = Feedback\n
             NOTE: Set to the AsciiWidgets feedback on construction, and will be reset to a fresh Feedback object on cancel or error.
-        - .log = QTextLog
+            You don't necessarily have to explicitly set feedback as an attribute, as it will be ducktyped anyway.  
+        - .log = QTextEdit
         """
         self.asciiwidgets.append(parameterwidget)
         args = [name]
@@ -1086,6 +1089,7 @@ class AsciiWidget(FeedbackWidget):
     def closeEvent(self, a0):
         for widget in self.asciiwidgets:
             widget.close()
+        _ascii_widget = None
         self.dropicon.close()
         self.droprect.close()
         self.feedback.complete()
@@ -1107,14 +1111,20 @@ def RegisterParameterWidget(widget: Callable[..., QWidget], name: str, icon: QIc
         - .savekey = str
         - .feedback = Feedback\n
             NOTE: Set to the AsciiWidgets feedback on construction, and will be reset to a fresh Feedback object on cancel or error.
-            Allows access to AsciiWidgets addTab() through feedback.widget.
-        - .log = QTextLog
+            You don't necessarily have to explicitly set feedback as an attribute, as it will be ducktyped anyway.  
+        - .log = QTextEdit
     :param name: The display name of the parameter widget that will show in the Combo Box.
     :param icon: optional icon for Combo Box.\n
     :param args: The arguments that will be passed to the widget callable. Any argument in the tuple can be a Callable, and the return item will be passed in place.
     """
     if args is None: args = ()
     _parameter_widgets.append((widget, name, icon, args))
+
+_ascii_widget: AsciiWidget = None
+
+def getAsciiWidget() -> AsciiWidget | None:
+    """Gets current Ascii Viewer Widget"""
+    return _ascii_widget
 
 class AsciiWidgetButton(QAction):
     def __init__(self, iface: QgisInterface):
