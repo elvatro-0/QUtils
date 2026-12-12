@@ -62,17 +62,17 @@ from qgis.core import(
     QgsPointXY,
     QgsPoint,
     QgsProject,
-    QgsProviderRegistry
+    QgsProviderRegistry,
+    QgsRasterBlock
 )
-from qgis.PyQt.QtGui import QPalette
 from qgis.PyQt import QtCore
 from qgis import processing
-from typing import TYPE_CHECKING, Union, overload, Iterator, Iterable
-import math
+from typing import TYPE_CHECKING, Union, overload, Iterator, Iterable, Callable, Generator
+import math, numpy, itertools
 
 from .Internal.ErrorHandling import QUtilsExceptions
 from .Console import Feedback
-from .Widgets import FeedbackWidget, newFeedbackTab
+from .Widgets import newFeedbackTab
 from .QVariantHook import installPointerString
 from .Internal.Legacy import ListSlicer
 from .Storage import *
@@ -412,6 +412,7 @@ class VectorProcessing(BaseLayerProcesser):
         super().__init__(input_pointer, context, feedback)
         if not isinstance(self, QgsVectorLayer):
             QUtilsExceptions.CriticalError("Input is not a vector!")
+        self.iterator = None
 
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>>     Debug Methods     <<<<<<<<<<<<<<<<#
@@ -786,6 +787,16 @@ class VectorProcessing(BaseLayerProcesser):
 
     def Feature(self) -> QgsFeature | None:
         return next(self.getFeatures(), None)
+
+    #-------------------------------------------------------#
+    #>>>>>>>>>>>>>>>>>>>>>  Alakazam  <<<<<<<<<<<<<<<<<<<<<<#
+    #-------------------------------------------------------#
+
+    def __iter__(self):
+        if self.iterator is None:
+            self.iterator = self.Features(maintaincontainer=True)
+            self.iterator.setFeatureIdReturn(True)
+        return self.iterator()
 
     #======================================================#
 
@@ -1531,7 +1542,7 @@ class RasterProcessing(BaseLayerProcesser):
                 widget.addTab(newtab, tabname)
         return self
 
-    def xyToColRow(self, x: float, y: float):
+    def xyToColRow(self, x: float, y: float) -> tuple[int, int]:
         tlx = self.dataProvider().extent().xMinimum()
         tly = self.dataProvider().extent().yMaximum()
         return (
@@ -1539,13 +1550,61 @@ class RasterProcessing(BaseLayerProcesser):
             int((tly - y) // self.rasterUnitsPerPixelY())
         )
 
-    def colRowToXY(self, col: int, row: int):
+    def colRowToXY(self, col: int, row: int) -> tuple[float, float]:
         tlx = self.dataProvider().extent().xMinimum() + (self.rasterUnitsPerPixelX() / 2)
         tly = self.dataProvider().extent().yMaximum() - (self.rasterUnitsPerPixelY() / 2)
         return(
             (tlx + (col * self.rasterUnitsPerPixelX())),
             (tly - (row * self.rasterUnitsPerPixelY()))
         )
+
+    @QUtilsExceptions.ErrorHandling
+    def iterateRasterBlocks(self, size: tuple[int, int] | int, band: int = 1):
+        if isinstance(size, int): size = (size, size)
+        if not (self.width() / size[0]).is_integer() or not (self.height() / size[1]).is_integer():
+            QUtilsExceptions.CriticalError("block size does not tile evenly into raster", self.feedback)
+        rectifyLR = lambda x, y: (x + self.rasterUnitsPerPixelX() / 2, y - self.rasterUnitsPerPixelY() / 2)
+        rectifyTL = lambda x, y: (x - self.rasterUnitsPerPixelX() / 2, y + self.rasterUnitsPerPixelY() / 2)
+        for rowblock in range(int(self.height() // size[1])):
+            for colblock in range(int(self.width() // size[0])):
+                col = colblock * size[0]
+                row = rowblock * size[1]
+                rect = QgsRectangle(QgsPointXY(*rectifyTL(*self.colRowToXY(col, row))), QgsPointXY(*rectifyLR(*self.colRowToXY(col + size[0] - 1, row + size[1] - 1))))
+                block: QgsRasterBlock = self.dataProvider().block(band, rect, *size)
+                if not block.isValid():
+                    QUtilsExceptions.CriticalError(f"Invalid block: col {col}, row {row}!", self.feedback)
+                yield block, col, row
+
+    def iterateRasterBlocks_AsNPArray(self, size: tuple[int, int] | int, band: int = 1):
+        for block, col, row in self.iterateRasterBlocks(size, band):
+            yield numpy.frombuffer(block.data(), QGIS_DATATYPE_TO_NUMPY[block.dataType()]).reshape(block.height(), block.width()).copy(), col, row
+
+    def iterateArrayFor(self, key: Callable[[numpy.typing.NDArray[numpy.generic], int, int], numpy.typing.NDArray[numpy.bool_]] | numpy.generic | int | float, blocksize: tuple[int, int] | int, band: int = 1, extraargs: tuple | Any = None):
+        """
+        :param key: Either a callable or a scalar value:\n
+            - callable(numpy_array, col, row, *extraargs) -> NDArray[bool_]\n
+                NOTE: The array is per block, so the callable is called and passed single raster blocks.
+            - scalar value: compared for equality against the array
+        :param blocksize: The size of the raster block as pixel count. (width, height); single values are evaluated as square.
+        :param band: the raster band...
+        :param extraargs: a tuple of arguments to be passed to the the callable key after the array, col and row
+        :return: Generator yielding each raster block represented as a numpy array of col, row values that evaluated True for the operand comparison.
+        """
+        if extraargs is None: extraargs = ()
+        if not isinstance(extraargs, tuple): extraargs = (extraargs,)
+        for blockarray, col, row in self.iterateRasterBlocks_AsNPArray(blocksize, band):
+            mask = key(blockarray, col, row, *extraargs) if callable(key) else blockarray == key
+            positions = numpy.argwhere(mask)
+            if positions.size == 0:
+                continue
+            positions = positions[:, ::-1]
+            positions[:, 0] += col
+            positions[:, 1] += row
+            yield positions
+
+    def iterateAllBandsFor(self, key: Callable[[numpy.typing.NDArray[numpy.generic], int, int], numpy.typing.NDArray[numpy.bool_]] | numpy.generic | int | float, blocksize: tuple[int, int] | int):
+        return itertools.zip_longest(*(self.iterateArrayFor(key, blocksize, band, band) for band in range(1, self.bandCount() + 1)))
+
 
     #5BCEFA #F5A9B8 #FFFFFF #F5A9B8 #5BCEFA        ~>.o~
 

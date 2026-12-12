@@ -1,10 +1,11 @@
 """Basically a Utils module with a better name"""
 
-from qgis.core import QgsProcessingFeedback, QgsFeatureRequest
+from qgis.core import QgsProcessingFeedback, QgsFeatureRequest, Qgis
 from qgis.PyQt.QtCore import QVariant
 from qgis.PyQt.QtGui import QColor, QTextDocument, QTextCursor
 from typing import Any, Protocol, TypeVar, Iterable
 from bisect import bisect_left, bisect_right
+import numpy
 
 __author__ = "Roxanne Minerals"
 __version__ = 1.1
@@ -19,6 +20,17 @@ __version__ = 1.1
     #-------------------------------------------------------#
 
 NO_REQUEST = QgsFeatureRequest().setOrderBy(QgsFeatureRequest().OrderBy([QgsFeatureRequest().OrderByClause("$id", True)]))
+
+QGIS_DATATYPE_TO_NUMPY = {
+    Qgis.DataType.Byte: numpy.uint8,
+    Qgis.DataType.Int8: numpy.int8,
+    Qgis.DataType.UInt16: numpy.uint16,
+    Qgis.DataType.Int16: numpy.int16,
+    Qgis.DataType.UInt32: numpy.uint32,
+    Qgis.DataType.Int32: numpy.int32,
+    Qgis.DataType.Float32: numpy.float32,
+    Qgis.DataType.Float64: numpy.float64,
+}
 
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>>>    Conveniences   <<<<<<<<<<<<<<<<<<<#
