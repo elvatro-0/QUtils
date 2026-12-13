@@ -1559,25 +1559,33 @@ class RasterProcessing(BaseLayerProcesser):
         )
 
     @QUtilsExceptions.ErrorHandling
+    def blockAt(self, col: int, row: int, size: tuple[int, int], band: int = 1):
+        rectifyLR = lambda x, y: (x + self.rasterUnitsPerPixelX() / 2, y - self.rasterUnitsPerPixelY() / 2)
+        rectifyTL = lambda x, y: (x - self.rasterUnitsPerPixelX() / 2, y + self.rasterUnitsPerPixelY() / 2)
+        rect = QgsRectangle(QgsPointXY(*rectifyTL(*self.colRowToXY(col, row))), QgsPointXY(*rectifyLR(*self.colRowToXY(col + size[0] - 1, row + size[1] - 1))))
+        block: QgsRasterBlock = self.dataProvider().block(band, rect, *size)
+        if not block.isValid():
+            QUtilsExceptions.CriticalError(f"Invalid block: col {col}, row {row}!", self.feedback)
+        return block
+
+    @QUtilsExceptions.ErrorHandling
     def iterateRasterBlocks(self, size: tuple[int, int] | int, band: int = 1):
         if isinstance(size, int): size = (size, size)
         if not (self.width() / size[0]).is_integer() or not (self.height() / size[1]).is_integer():
             QUtilsExceptions.CriticalError("block size does not tile evenly into raster", self.feedback)
-        rectifyLR = lambda x, y: (x + self.rasterUnitsPerPixelX() / 2, y - self.rasterUnitsPerPixelY() / 2)
-        rectifyTL = lambda x, y: (x - self.rasterUnitsPerPixelX() / 2, y + self.rasterUnitsPerPixelY() / 2)
         for rowblock in range(int(self.height() // size[1])):
             for colblock in range(int(self.width() // size[0])):
                 col = colblock * size[0]
                 row = rowblock * size[1]
-                rect = QgsRectangle(QgsPointXY(*rectifyTL(*self.colRowToXY(col, row))), QgsPointXY(*rectifyLR(*self.colRowToXY(col + size[0] - 1, row + size[1] - 1))))
-                block: QgsRasterBlock = self.dataProvider().block(band, rect, *size)
-                if not block.isValid():
-                    QUtilsExceptions.CriticalError(f"Invalid block: col {col}, row {row}!", self.feedback)
-                yield block, col, row
+                yield self.blockAt(col, row, size, band), col, row
+
+    @staticmethod
+    def blockAsNPArray(block: QgsRasterBlock) -> numpy.typing.NDArray[numpy.generic]:
+        return numpy.frombuffer(block.data(), QGIS_DATATYPE_TO_NUMPY[block.dataType()]).reshape(block.height(), block.width()).copy()
 
     def iterateRasterBlocks_AsNPArray(self, size: tuple[int, int] | int, band: int = 1):
         for block, col, row in self.iterateRasterBlocks(size, band):
-            yield numpy.frombuffer(block.data(), QGIS_DATATYPE_TO_NUMPY[block.dataType()]).reshape(block.height(), block.width()).copy(), col, row
+            yield self.blockAsNPArray(block), col, row
 
     def iterateArrayFor(self, key: Callable[[numpy.typing.NDArray[numpy.generic], int, int], numpy.typing.NDArray[numpy.bool_]] | numpy.generic | int | float, blocksize: tuple[int, int] | int, band: int = 1, extraargs: tuple | Any = None):
         """
@@ -1601,6 +1609,10 @@ class RasterProcessing(BaseLayerProcesser):
             positions[:, 0] += col
             positions[:, 1] += row
             yield positions
+
+    def iteratePositionsFor(self,  key: Callable[[numpy.typing.NDArray[numpy.generic], int, int], numpy.typing.NDArray[numpy.bool_]] | numpy.generic | int | float, blocksize: tuple[int, int] | int, band: int = 1, extraargs: tuple | Any = None) -> Generator[tuple[int, int], Any, None]:
+        for block in self.iterateArrayFor(key, blocksize, band, extraargs):
+            yield from map(tuple, block.tolist())
 
     def iterateAllBandsFor(self, key: Callable[[numpy.typing.NDArray[numpy.generic], int, int], numpy.typing.NDArray[numpy.bool_]] | numpy.generic | int | float, blocksize: tuple[int, int] | int):
         return itertools.zip_longest(*(self.iterateArrayFor(key, blocksize, band, band) for band in range(1, self.bandCount() + 1)))
