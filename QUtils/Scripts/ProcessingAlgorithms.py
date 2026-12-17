@@ -100,7 +100,7 @@ class GradientMask(AlgorithmFactory):
     
     def initAlgorithm(self, configuration = None):
         self.addParameter(QgsProcessingParameterRasterLayer("RASTER", "Raster Layer"))
-        self.addParameter(QgsProcessingParameterBand("BAND", "Band", 1))
+        self.addParameter(QgsProcessingParameterBand("BAND", "Band", 1, "RASTER"))
         self.addParameter(QgsProcessingParameterNumber("MASKVALUE", "Mask Elevation", NumberType.Double))
         self.addParameter(QgsProcessingParameterNumber("ANGLE", "Slope Angle", NumberType.Double, 0.5))
         self.addParameter(QgsProcessingParameterRasterDestination("OUTPUT", "Output"))
