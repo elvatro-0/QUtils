@@ -45,7 +45,7 @@ from qgis.PyQt.QtGui import QIcon
 from . import Scripts
 
 def reload():
-  for module in ("Storage", "QVariantHook", "Widgets", "Console", "Processing", "Internal.Experimental"):
+  for module in ("Storage", "QVariantHook", "Widgets", "Console", "Processing", "Internal.Experimental", "Internal.ErrorHandling"):
     name = f"{__name__}.{module}"
     if name in sys.modules:
       importlib.reload(sys.modules[name])
