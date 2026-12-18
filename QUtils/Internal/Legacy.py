@@ -9,18 +9,19 @@ from qgis.core import (
     QgsFeature,
     QgsFeatureRequest,
     QgsProcessingFeatureSource,
-    QgsGeometry
+    QgsGeometry,
+    QgsProcessingException
 )
 from typing import Union
 
-from .ErrorHandling import QUtilsExceptions
+from .ErrorHandling import PrettyExeceptions
 
 __author__ = "Roxanne Minerals"
 __version__ = 1.1
 
 #and if your using some random, niche backend provider that doesn't support rewinding of FeatureIterators, then materialise it into a python list.
 #That performance loss is on you for being weird.
-@QUtilsExceptions.ErrorHandling
+@PrettyExeceptions
 def ListSlicer(input_list: list | QgsFeatureIterator | QgsVectorLayer | QgsMapLayer, input_slice: tuple[Union[list[int], None], Union[tuple[int, int], list[tuple[int, int]], None], Union[list[int], list[tuple[int, int]], None]], feedback: QgsProcessingFeedback, context: QgsProcessingContext = None) -> list | QgsFeatureIterator | QgsVectorLayer:
     """
     Applies a three component slicing rule to a list of objects, a QgsFeatureIterator, or a QgsVectorLayer, returning a filtered List, QgsFeatureIterator, or QgsVectorLayer. \n
@@ -65,7 +66,7 @@ def ListSlicer(input_list: list | QgsFeatureIterator | QgsVectorLayer | QgsMapLa
             _count = input_list.featureCount()
             c_layer = CloneLayer(input_list, context, feedback)
         else:
-            QUtilsExceptions.CriticalError("Slice Error: Context required for QgsVectorLayer as input")
+            raise QgsProcessingException("Slice Error: Context required for QgsVectorLayer as input")
     elif isinstance(input_list, QgsFeatureIterator):
         if context != None:
             first: QgsFeature = next(input_list)
@@ -78,7 +79,7 @@ def ListSlicer(input_list: list | QgsFeatureIterator | QgsVectorLayer | QgsMapLa
             c_layer.commitChanges()
             _count = c_layer.featureCount()
         else:
-            QUtilsExceptions.CriticalError("Slice Error: Context required for QgsFeatureIterator as input")
+            raise QgsProcessingException("Slice Error: Context required for QgsFeatureIterator as input")
 
     
     _includeList = []
@@ -93,10 +94,10 @@ def ListSlicer(input_list: list | QgsFeatureIterator | QgsVectorLayer | QgsMapLa
             pass
         elif isinstance(_include, list):
             if _count - 1 < max(_include):
-                QUtilsExceptions.CriticalError(f"Slice Error: first object contains int higher then the objects bounds. Max int: {max(_include)}, Object upper bound int: {_count - 1}")
+                raise QgsProcessingException(f"Slice Error: first object contains int higher then the objects bounds. Max int: {max(_include)}, Object upper bound int: {_count - 1}")
             _includeList.extend(_include)
         else:
-            QUtilsExceptions.CriticalError("Slice Error: First object must be list.")
+            raise QgsProcessingException("Slice Error: First object must be list.")
         
         #=====Range======#
         if _range == None:
@@ -107,7 +108,7 @@ def ListSlicer(input_list: list | QgsFeatureIterator | QgsVectorLayer | QgsMapLa
             _range = [_range] if isinstance(_range, tuple) else _range
             for ind_range in _range:
                 if not isinstance(ind_range, tuple) or len(ind_range) > 2:
-                    QUtilsExceptions.CriticalError("Slice Error: second object must be a tuple containing a range of two values or a list of tuple ranges.")
+                    raise QgsProcessingException("Slice Error: second object must be a tuple containing a range of two values or a list of tuple ranges.")
                 if len(ind_range) == 1:
                     ind_range = (0, -ind_range[0]) if ind_range[0] < 0 else (ind_range[0], None)
                     #A neat way to extract the value if you add a comma after the int. E.g. (5,) == (5) -> (5, None); (-5,) == (-5) -> (0, 5)
@@ -116,10 +117,10 @@ def ListSlicer(input_list: list | QgsFeatureIterator | QgsVectorLayer | QgsMapLa
                 start = _count - 1 if start > _count - 1 else start
                 stop = _count - 1 if stop == None or stop > _count - 1 else stop
                 if start > stop:
-                    QUtilsExceptions.CriticalError(f"Slice Error: second object must be a tuple containing a range of two values or a list of tuple ranges. The first value must be less then the second value. start: {start}, stop: {stop}")
+                    raise QgsProcessingException(f"Slice Error: second object must be a tuple containing a range of two values or a list of tuple ranges. The first value must be less then the second value. start: {start}, stop: {stop}")
                 _includeList.extend(range(start, stop + 1))                
         else:
-            QUtilsExceptions.CriticalError("Slice Error: second object must be tuple containing a range of two values or a list of tuple ranges. None as first or second value evaluates as either highest or lowest value.")
+            raise QgsProcessingException("Slice Error: second object must be tuple containing a range of two values or a list of tuple ranges. None as first or second value evaluates as either highest or lowest value.")
 
         #=====Except=====#
         if _except == None:
@@ -139,11 +140,11 @@ def ListSlicer(input_list: list | QgsFeatureIterator | QgsVectorLayer | QgsMapLa
                 elif isinstance(ind_except, int):
                     r_except.append(ind_except)
                 else:
-                    QUtilsExceptions.CriticalError("Slice Error: third object must be None, or list of ints or of tuple ranges")
+                    raise QgsProcessingException("Slice Error: third object must be None, or list of ints or of tuple ranges")
             if max(r_except) > _count - 1:
-                QUtilsExceptions.CriticalError(f"Slice Error: third object max value int is higher then the objects bounds. Max int: {max(r_except)}, Object upper bound int: {_count - 1}")
+                raise QgsProcessingException(f"Slice Error: third object max value int is higher then the objects bounds. Max int: {max(r_except)}, Object upper bound int: {_count - 1}")
         else:
-            QUtilsExceptions.CriticalError("Slice Error: third object must be None or list of ints or tuple ranges")
+            raise QgsProcessingException("Slice Error: third object must be None or list of ints or tuple ranges")
         
     else:
         _includeList.extend([r for r in range(0, _count)])

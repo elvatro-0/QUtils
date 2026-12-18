@@ -8,7 +8,8 @@ from the Console module.
 from qgis.core import (
     QgsProcessingFeedback,
     QgsApplication,
-    QgsProject
+    QgsProject,
+    QgsProcessingException
 )
 from qgis.PyQt.QtWidgets import(
     QHBoxLayout,
@@ -84,7 +85,7 @@ from typing import Any, Literal, Callable
 from bisect import bisect_left
 import re, sys
 
-from .Internal.ErrorHandling import QUtilsExceptions
+from .Internal.ErrorHandling import PrettyExeceptions
 from .Storage import *
 
 __author__ = "Roxanne Minerals"
@@ -788,14 +789,14 @@ class FeedbackWidget(QWidget):
         for signal in (self.log.scrollEvent, self.elapsedappend.scrollEvent, self.linenumberappend.scrollEvent, self._widget.toendbuffer.scrollWheel, self._widget.tostartbuffer.scrollWheel):
             signal.connect(lambda *x: setattr(self, "stoptostartend", True))
 
-    @QUtilsExceptions.ErrorHandling
+    @PrettyExeceptions
     def addTab(self, tab: QWidget, name: str = None):
         if not self.withtabs:
-            QUtilsExceptions.CriticalError("Cannot add tabs to FeedbackWidget with tabs uninitialised", self.feedback)
+            raise QgsProcessingException("Cannot add tabs to FeedbackWidget with tabs uninitialised", self.feedback)
         if hasattr(tab, "tabname"):
             name = tab.tabname if name is None else name
         if name is None:
-            QUtilsExceptions.CriticalError("Tab name has not been set", self.feedback)
+            raise QgsProcessingException("Tab name has not been set", self.feedback)
         if hasattr(tab, "search"):
             if isinstance(tab.search, QShortcut):
                 for shortcut in (tab.search, tab.keybindsshortcut, tab.savelogshortcut, tab.elapsedappendshortcut, tab.linenumberappendshortcut):

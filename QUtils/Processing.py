@@ -70,7 +70,7 @@ from qgis import processing
 from typing import TYPE_CHECKING, Union, overload, Iterator, Iterable, Callable, Generator
 import math, numpy, itertools
 
-from .Internal.ErrorHandling import QUtilsExceptions
+from .Internal.ErrorHandling import PrettyExeceptions
 from .Console import Feedback
 from .Widgets import newFeedbackTab
 from .QVariantHook import installPointerString
@@ -127,11 +127,13 @@ def NewFields(fields: tuple[str, str | QtCore.QMetaType.Type] | list[tuple[str, 
     return _qgsfields
 
 #if deep layer cloning already existed, this would be much simpler... ~⪖ ‸⪕~
-@QUtilsExceptions.ErrorHandling
+@PrettyExeceptions
 def CloneLayer(layer: QgsMapLayer | QgsVectorLayer | QgsRasterLayer | str, context: QgsProcessingContext, feedback: QgsProcessingFeedback, printfeedback: bool = True) -> QgsVectorLayer | QgsRasterLayer:
     """Deep cloning returning a new layer"""
     if isinstance(layer, str):
-        layer = QgsProcessingUtils().mapLayerFromString(str(layer), context) if is_pointerStr(layer, context) else QUtilsExceptions.CriticalError("input layer str is not layer pointer string.")
+        if not is_pointerStr(layer, context):
+            raise QgsProcessingException("input layer str is not layer pointer string.")
+        layer = QgsProcessingUtils().mapLayerFromString(str(layer), context)
     if isinstance(layer.dataProvider(), QgsRasterDataProvider):
         clone: QgsRasterLayer = QgsProcessingUtils().mapLayerFromString(
             processing.run(
@@ -310,11 +312,11 @@ class BaseLayerProcesser(FlexibleMapLayer):
         self.CUSTOM_PARAMETERS = ()
 
     #output can be specified by the position of the layer pointer str in the processing output dict, or by the spcefic keys name.
-    @QUtilsExceptions.ErrorHandling
+    @PrettyExeceptions
     def ProcessingOutput(self, processdict: dict, output: str | int = 0) -> str | Carrier | None:
         if isinstance(output, str):
             if output not in processdict.keys():
-                QUtilsExceptions.CriticalError(f"output {output} does not exist", self.feedback)
+                raise QgsProcessingException(f"output {output} does not exist", self.feedback)
             elif not is_pointerStr(processdict[output], self.context):
                 self.feedback.pushWarning(f"output {output} is not pointer string.")
                 self.feedback.pushInfo(f"{output}: {processdict[output]}")
@@ -407,11 +409,11 @@ class BaseLayerProcesser(FlexibleMapLayer):
 #==========================================> OH YEAH!!! <================================================#
 
 class VectorProcessing(BaseLayerProcesser):
-    @QUtilsExceptions.ErrorHandling
+    @PrettyExeceptions
     def __init__(self, input_pointer, context, feedback):
         super().__init__(input_pointer, context, feedback)
         if not isinstance(self, QgsVectorLayer):
-            QUtilsExceptions.CriticalError("Input is not a vector!")
+            raise QgsProcessingException("Input is not a vector!")
         self.iterator = None
 
     #-------------------------------------------------------#
@@ -693,7 +695,7 @@ class VectorProcessing(BaseLayerProcesser):
 
         return self.newLayerObject(cutlayer.id())
 
-    @QUtilsExceptions.ErrorHandling
+    @PrettyExeceptions
     def geometryCenter(self):
         """
         Creates a new layer containing point features representing the geometric centre of each feature.\n
@@ -715,7 +717,7 @@ class VectorProcessing(BaseLayerProcesser):
             if self.simpleWktType() == "Point": point = feature.geometry()
             elif self.simpleWktType() == "Line": point = feature.geometry().interpolate(feature.geometry().length() / 2)
             elif self.simpleWktType() == "Polygon": point = feature.geometry().centroid()
-            else: QUtilsExceptions.CriticalError(f"Geometry of {self.id()} does not support center locating operation", self.feedback)
+            else: raise QgsProcessingException(f"Geometry of {self.id()} does not support center locating operation", self.feedback)
             pointfeature.setGeometry(point)
             pointfeature.setFields(fields)
             pointfeature.setAttributes(feature.attributes())
@@ -849,7 +851,7 @@ class FeatureProcessing:
     def __init__(self, context: QgsProcessingContext, feedback: QgsProcessingFeedback, geometry: Qgis.WkbType | str = "MultiPolygon"):
         ...
 
-    @QUtilsExceptions.ErrorHandling
+    @PrettyExeceptions
     def __init__(self, features_context, context_feedback, feedback_geometry = "MultiPolygon", geometry: Qgis.WkbType | str = None, request: QgsFeatureRequest | str | list[int] = NO_REQUEST):
         if isinstance(features_context, QgsProcessingContext):
             self.context = features_context
@@ -875,7 +877,7 @@ class FeatureProcessing:
                     features_context.commitChanges()
                     features_context = Carrier(features_context, False, key={"featurestore": 0, "featureidreturn": 1})
                 else:
-                    QUtilsExceptions.CriticalError(f"{features_context} is unsupported as features input. If you meant to input a QgsVectorLayer, you did it wrong.", self.feedback)
+                    raise QgsProcessingException(f"{features_context} is unsupported as features input. If you meant to input a QgsVectorLayer, you did it wrong.", self.feedback)
             if isinstance(features_context, Carrier):
                 self._featureidreturn: bool = features_context["featureidreturn"]
                 self.featurestore: VectorProcessing = features_context["featurestore"]
@@ -1068,13 +1070,13 @@ class FeatureProcessing:
     def layerFidToFeatureId(self, fid) -> int:
         return self.featurestore.getFeature(fid)["_fid_"]
 
-    @QUtilsExceptions.ErrorHandling
+    @PrettyExeceptions
     def addFeature(self, feature, id: int = None):
         feature = QgsFeature(feature)
         if id is not None and self.fidExists(id):
-            QUtilsExceptions.CriticalError(f"fid {id} already exists in container.", self.feedback)
+            raise QgsProcessingException(f"fid {id} already exists in container.", self.feedback)
         elif id is None and self.fidExists(feature.id()):
-            QUtilsExceptions.CriticalError(f"fid {feature.id()} already exists in container.", self.feedback)
+            raise QgsProcessingException(f"fid {feature.id()} already exists in container.", self.feedback)
         self._fid_(feature)
         feature["_fid_"] = feature.id() if id is None else id
         self.featurestore.startEditing()
@@ -1086,7 +1088,7 @@ class FeatureProcessing:
             self._firstfeature: QgsFeature = next(self.newCursor())
         return _return
 
-    @QUtilsExceptions.ErrorHandling
+    @PrettyExeceptions
     def addFeatures(self, features: Iterable[QgsFeature], maintainfid = False):
         _qgsfeaturestore = QgsFeatureStore()
         if hasattr(features, "__next__"):
@@ -1104,7 +1106,7 @@ class FeatureProcessing:
             feature = _qgsfeaturestore.features()[fid]
             if self.fidExists(feature.id()):
                 if maintainfid:
-                    QUtilsExceptions.CriticalError(f"fid {feature.id()} already exists in container.", self.feedback)
+                    raise QgsProcessingException(f"fid {feature.id()} already exists in container.", self.feedback)
                 featureid = mNextFeatureId[self.featurestore.id()] + 1
             else:
                 featureid = feature.id()
@@ -1188,11 +1190,11 @@ class FeatureProcessing:
         def __eq__(self, value): return super().__eq__(value)
         def __hash__(self): return super().__hash__()
 
-        @QUtilsExceptions.ErrorHandling
+        @PrettyExeceptions
         def setId(self, id):
             """only updates the \_fid_"""
             if self._instance.fidExists(id):
-                QUtilsExceptions.CriticalError(f"id {id} already exists", self._instance.feedback)
+                raise QgsProcessingException(f"id {id} already exists", self._instance.feedback)
             self["_fid_"] = id
             self._update_both()
             super().setId(id)
@@ -1212,11 +1214,11 @@ class FeatureProcessing:
         def isBulkBufferUpdate(self):
             return self._instance._bulkbufferupdate
 
-        @QUtilsExceptions.ErrorHandling
+        @PrettyExeceptions
         def updateContainer(self):
             if self._instance._bulkbufferupdate:
                 if self._instance._bulkbuffer is None:
-                    QUtilsExceptions.CriticalError("Buffer Store is not initialised on this cursor", self._instance.feedback)
+                    raise QgsProcessingException("Buffer Store is not initialised on this cursor", self._instance.feedback)
                 for feature in self._instance._bulkbuffer:
                     feature = QgsFeature(feature) #_bulkbuffer always returns features with _fid_ as the id
                     feature.setId(self._instance.featureIdToLayerFid(feature.id()))
@@ -1250,28 +1252,28 @@ class FeatureProcessing:
             self._instance._bulkbuffer.add_update_Feature(self)
 
         class _methodCaller(MethodCaller):
-            @QUtilsExceptions.ErrorHandling
+            @PrettyExeceptions
             def __call__(self, *args, **kwargs):
                 self.instance: FeatureProcessing.ConnectedFeature
                 if self.method.__name__ == "setAttribute":
                     if args[0] == "_fid_" or args[0] == 0:
-                        QUtilsExceptions.CriticalError("Cannot change \_fid_ attribute. Call setId() instead.", self.instance._instance.feedback)
+                        raise QgsProcessingException("Cannot change \_fid_ attribute. Call setId() instead.", self.instance._instance.feedback)
                 elif self.method.__name__ == "setAttributes":
                     if args[0][0] != self.instance["_fid_"]:
-                        QUtilsExceptions.CriticalError("Cannot change \_fid_ attribute. Call setId() instead.", self.instance._instance.feedback)
+                        raise QgsProcessingException("Cannot change \_fid_ attribute. Call setId() instead.", self.instance._instance.feedback)
                 elif self.method.__name__ == "deleteAttribute":
                     if args[0] == 0 or args[0] == "_fid_":
-                        QUtilsExceptions.CriticalError("Cannot delete \_fid_ attribute", self.instance._instance.feedback)
+                        raise QgsProcessingException("Cannot delete \_fid_ attribute", self.instance._instance.feedback)
                 _return = self.method(*args, **kwargs)
                 self.instance._update()
                 return _return
 
-        @QUtilsExceptions.ErrorHandling
+        @PrettyExeceptions
         def __getattribute__(self, name: str):
             _return = super().__getattribute__(name)
             if callable(_return) and name not in object.__getattribute__(self, "__dict__") and name not in vars(FeatureProcessing.ConnectedFeature) and not name.startswith("__"):
                 if _return.__name__ == "setFields":
-                    QUtilsExceptions.CriticalError("Cannot setFields on individual connected features. addFields on the container.", self._instance.feedback)
+                    raise QgsProcessingException("Cannot setFields on individual connected features. addFields on the container.", self._instance.feedback)
                 return FeatureProcessing.ConnectedFeature._methodCaller(_return, self)
             return _return
     class ConnectedFeature_Buffer(ConnectedFeature):
@@ -1324,20 +1326,20 @@ class FeatureProcessing:
     #======================================================#
 
     class _methodCaller(MethodCaller):
-        @QUtilsExceptions.ErrorHandling
+        @PrettyExeceptions
         def __call__(self, *args, **kwargs):
             self.instance: FeatureProcessing
             datarename = False
             rename = False
             if isinstance(self.method.__self__, QgsVectorDataProvider):
                 if self.method.__name__ == "renameAttributes":
-                    if 0 in args[0].keys(): QUtilsExceptions.CriticalError("Cannot rename '_fid_' field", self.instance.feedback)
+                    if 0 in args[0].keys(): raise QgsProcessingException("Cannot rename '_fid_' field", self.instance.feedback)
                     elif self.instance._bulkbuffer != None: datarename = True
             elif self.method.__name__ == "renameAttribute":
-                if 0 == args[0]: QUtilsExceptions.CriticalError("Cannot rename '_fid_' field", self.instance.feedback)
+                if 0 == args[0]: raise QgsProcessingException("Cannot rename '_fid_' field", self.instance.feedback)
                 elif self.instance._bulkbuffer != None: rename = True
             elif self.method.__name__  == "deleteAttributes" or self.method.__name__ == "deleteAttribute":
-                if 0 == args[0] or 0 in args[0]: QUtilsExceptions.CriticalError("Cannot delete '_fid_' field", self.instance.feedback)
+                if 0 == args[0] or 0 in args[0]: raise QgsProcessingException("Cannot delete '_fid_' field", self.instance.feedback)
 
             before: list = self.instance.featurestore.fields().names()
             beforemaxid = 0
@@ -1384,11 +1386,11 @@ mNextFeatureId = {}
 #===============================================>      <=================================================#
 
 class RasterProcessing(BaseLayerProcesser):
-    @QUtilsExceptions.ErrorHandling
+    @PrettyExeceptions
     def __init__(self, input_pointer, context, feedback):
         super().__init__(input_pointer, context, feedback)
         if not isinstance(self, QgsRasterLayer):
-            QUtilsExceptions.CriticalError("Input is not a raster!")
+            raise QgsProcessingException("Input is not a raster!")
     
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>>     Debug Methods     <<<<<<<<<<<<<<<<#
@@ -1558,21 +1560,21 @@ class RasterProcessing(BaseLayerProcesser):
             (tly - (row * self.rasterUnitsPerPixelY()))
         )
 
-    @QUtilsExceptions.ErrorHandling
+    @PrettyExeceptions
     def blockAt(self, col: int, row: int, size: tuple[int, int], band: int = 1):
         rectifyLR = lambda x, y: (x + self.rasterUnitsPerPixelX() / 2, y - self.rasterUnitsPerPixelY() / 2)
         rectifyTL = lambda x, y: (x - self.rasterUnitsPerPixelX() / 2, y + self.rasterUnitsPerPixelY() / 2)
         rect = QgsRectangle(QgsPointXY(*rectifyTL(*self.colRowToXY(col, row))), QgsPointXY(*rectifyLR(*self.colRowToXY(col + size[0] - 1, row + size[1] - 1))))
         block: QgsRasterBlock = self.dataProvider().block(band, rect, *size)
         if not block.isValid():
-            QUtilsExceptions.CriticalError(f"Invalid block: col {col}, row {row}!", self.feedback)
+            raise QgsProcessingException(f"Invalid block: col {col}, row {row}!", self.feedback)
         return block
 
-    @QUtilsExceptions.ErrorHandling
+    @PrettyExeceptions
     def iterateRasterBlocks(self, size: tuple[int, int] | int, band: int = 1):
         if isinstance(size, int): size = (size, size)
         if not (self.width() / size[0]).is_integer() or not (self.height() / size[1]).is_integer():
-            QUtilsExceptions.CriticalError("block size does not tile evenly into raster", self.feedback)
+            raise QgsProcessingException("block size does not tile evenly into raster", self.feedback)
         for rowblock in range(int(self.height() // size[1])):
             for colblock in range(int(self.width() // size[0])):
                 col = colblock * size[0]

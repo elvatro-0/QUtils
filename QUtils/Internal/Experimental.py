@@ -12,7 +12,7 @@ from QUtils.Processing import *
 
 class VectorProcessing_Experimental(VectorProcessing):
 
-    @QUtilsExceptions.ErrorHandling
+    @PrettyExeceptions
     def longestPath(self, startingcoord: QgsPointXY, printfeedback = True):
         clone = self.Features()
         clone.setFeatureIdReturn(True)
@@ -22,7 +22,7 @@ class VectorProcessing_Experimental(VectorProcessing):
         clone.commitChanges()
         startingfeature: QgsFeature = next(clone.newCursor(QgsFeatureRequest().setDistanceWithin(QgsGeometry.fromPointXY(startingcoord), 0.5)), None)
         if startingfeature is None:
-            QUtilsExceptions.CriticalError(f"Coordinate {startingcoord} is not on a feature. You missed...", self.feedback)
+            raise QgsProcessingException(f"Coordinate {startingcoord} is not on a feature. You missed...")
 
         feedback = self.feedback
         stepsfeedback = self.feedback
