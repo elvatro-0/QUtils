@@ -3,7 +3,7 @@
 from qgis.core import QgsSettings
 from qgis.PyQt import sip
 from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout
-from qgis.PyQt.QtGui import QPalette
+from qgis.PyQt.QtGui import QPalette, QColor
 from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal
 from typing import Any, Callable
 
@@ -51,7 +51,7 @@ class PrettyErrorHandling(QVBoxLayout, Settings):
         self.slider.setTickInterval(1)
         self.slider.setPageStep(1)
         palette = self.slider.palette()
-        palette.setColor(QPalette.ColorRole.Highlight, palette.color(QPalette.ColorRole.Base))
+        palette.setColor(QPalette.ColorRole.Highlight, QColor("#5F095F"))
         self.slider.setPalette(palette)
         self.bind(self.slider.setValue, self.slider.valueChanged)
 
