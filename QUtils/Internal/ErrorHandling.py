@@ -25,6 +25,11 @@ class PrettyExeceptions:
         functools.update_wrapper(self, func)
         self.func = func
 
+    def __get__(self, instance, owner=None):
+        if instance is None:
+            return self
+        return functools.partial(self.__call__, instance)
+
     def __call__(self, *args, **kwargs):
         try:
             return self.func(*args, **kwargs)
@@ -126,7 +131,6 @@ utils.open_stack_dialog = PrettyExceptionHandler
 
 
 def ErrorTest():
-    print("Bom")
     @PrettyExeceptions
     def test():
         raise AttributeError("o noo... big bad error... ~&gt;.&lt;~")
