@@ -38,7 +38,7 @@ class SettingsAction(QAction):
         super().__init__(QgsApplication.getThemeIcon("/processingAlgorithm.svg"), "Settings")
         self.iface = iface
         self.widget = SettingsWidget()
-        self.triggered.connect(self.widget.show)
+        self.triggered.connect(lambda: (self.widget.show(), self.widget.raise_(), self.widget.activateWindow()))
 
     def unload(self):
         if not sip.isdeleted(self.widget):
