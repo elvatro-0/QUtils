@@ -10,15 +10,15 @@ if TYPE_CHECKING:
     from PyQt5.QtWidgets import QAction
 
 from QUtils import QUtilsIcon
-from . import settings
-widgets = settings.Settings.__subclasses__()
+from .settings import Settings
+widgets = Settings.__subclasses__()
 
 class SettingsWidget(QWidget):
     def __init__(self):
         super().__init__(iface.mainWindow(), Qt.WindowType.Window)
         screen = QApplication.primaryScreen().size()
-        self.setMinimumSize(int(screen.width() * 0.48), int(screen.height() * 0.48))
-        self.resize(iface.mainWindow().size() * 0.6)
+        self.setMinimumSize(int(screen.width() * 0.3), int(screen.height() * 0.3))
+        self.resize(iface.mainWindow().size() * 0.3)
         self.setWindowTitle("QUtils Settings")
         self.setWindowIcon(QUtilsIcon)
         self.box = QFormLayout(self)
