@@ -56,10 +56,13 @@ class PrettyErrorHandling(QVBoxLayout, Settings):
         self.bind(self.slider.setValue, self.slider.valueChanged)
 
         self.label_boring = QLabel("Boring")
+        self.label_boring.setToolTip("No pretty errors at all. After all that effort for you... ~⪖ ‸⪕~")
         self.label_boring.setAlignment(Qt.AlignmentFlag.AlignLeft)
         self.label_selective = QLabel("Selective")
+        self.label_selective.setToolTip("Only pretty for errors in functions that are decorated")
         self.label_selective.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self.label_all = QLabel("All Pretty!!")
+        self.label_all.setToolTip("Every error is pretty! As it should be!")
         self.label_all.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.labelbox = QHBoxLayout()
         self.labelbox.addWidget(self.label_boring, 1)
