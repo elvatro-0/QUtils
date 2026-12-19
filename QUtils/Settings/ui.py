@@ -2,7 +2,7 @@
 
 from qgis.core import QgsApplication
 from qgis.utils import iface
-from qgis.gui import QgisInterface
+from qgis.gui import QgisInterface, QgsCollapsibleGroupBox
 from qgis.PyQt import sip
 from qgis.PyQt.QtCore import Qt, QPoint
 from qgis.PyQt.QtWidgets import QWidget, QFormLayout, QAction, QApplication
@@ -28,10 +28,25 @@ class SettingsWidget(QWidget):
         self.box = QFormLayout(self)
         self.box.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         self.registeredsettings = {}
+        self.registeredsettings_sections = {}
         for widget in widgets:
             widget = widget()
+            rowargs = (f"<b>{widget.settingslabel}</b>", widget)
             self.registeredsettings[widget.settingskey] = widget
-            self.box.addRow(f"<b>{widget.settingslabel}</b>", widget)
+            if widget.settingssection is not None:
+                if widget.settingssection not in self.registeredsettings_sections.keys():
+                    collapsebox = QgsCollapsibleGroupBox(widget.settingssection)
+                    collapsebox.setCollapsed(False)
+                    collapsebox._layout = QFormLayout(collapsebox)
+                    collapsebox._layout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+                    collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", widget)
+                    self.registeredsettings_sections[widget.settingssection] = collapsebox
+                else:
+                    collapsebox = self.registeredsettings_sections[widget.settingssection]
+                    collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", widget)
+                    continue
+                rowargs = (collapsebox,)
+            self.box.addRow(*rowargs)
 
 class SettingsAction(QAction):
     def __init__(self, iface):

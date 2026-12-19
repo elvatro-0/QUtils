@@ -10,7 +10,7 @@ from types import TracebackType
 from typing import Callable
 import functools, traceback, sys, os, random, time
 
-from QUtils.Settings.settings import PrettyErrorHandling
+from QUtils.Settings import PrettyErrorHandling
 
 __author__ = "Roxanne Minerals"
 __version__ = 1.1

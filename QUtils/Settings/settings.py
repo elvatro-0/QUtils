@@ -18,6 +18,7 @@ class Settings:
     settingsdefault: Any
     settingstype: type[Any]
     settingChanged: pyqtBoundSignal
+    settingssection = None
     instance = None
 
     @classmethod
