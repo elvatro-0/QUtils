@@ -2,12 +2,15 @@
 
 from qgis.core import QgsApplication
 from qgis.utils import iface
+from qgis.gui import QgisInterface
 from qgis.PyQt import sip
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtCore import Qt, QPoint
 from qgis.PyQt.QtWidgets import QWidget, QFormLayout, QAction, QApplication
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from PyQt5.QtWidgets import QAction
+    class iface(QgisInterface):
+        pass
 
 from QUtils import QUtilsIcon
 from .settings import Settings
@@ -19,6 +22,7 @@ class SettingsWidget(QWidget):
         screen = QApplication.primaryScreen().size()
         self.setMinimumSize(int(screen.width() * 0.3), int(screen.height() * 0.3))
         self.resize(iface.mainWindow().size() * 0.3)
+        self.move(iface.mainWindow().x() + int(self.width() // 2), iface.mainWindow().y() + int(self.height() // 2))
         self.setWindowTitle("QUtils Settings")
         self.setWindowIcon(QUtilsIcon)
         self.box = QFormLayout(self)
