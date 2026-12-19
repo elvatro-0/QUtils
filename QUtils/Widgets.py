@@ -632,7 +632,8 @@ class FeedbackWidget(QWidget):
         self.elapsed.start()
         parent = iface.mainWindow() if parent is None else parent
         super().__init__(parent, Qt.WindowType.Window)
-        self.setMinimumSize(int(1920 * 0.48), int(1080 * 0.48))
+        screen = QApplication.primaryScreen().size()
+        self.setMinimumSize(int(screen.width() * 0.48), int(screen.height() * 0.48))
         self.resize(iface.mainWindow().size() * 0.6)
         self.setWindowTitle("Processing log")
         self.feedback = feedback
