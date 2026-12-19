@@ -10,6 +10,8 @@ from types import TracebackType
 from typing import Callable
 import functools, traceback, sys, os, random, time
 
+from QUtils.Settings.settings import PrettyErrorHandling
+
 __author__ = "Roxanne Minerals"
 __version__ = 1.1
 
@@ -51,8 +53,9 @@ def getMsg(html = False) -> str:
         )
 
 def PrettyExceptionHandler(type, value, tb, msg, pop_error=True):
+    setting = PrettyErrorHandling.setting()
     pretty = getattr(value, "prettyexception", None)
-    if pretty is None:
+    if (pretty is None or setting == PrettyErrorHandling.PrettyLevel.Boring) and setting != PrettyErrorHandling.PrettyLevel.All:
         QGIS_STACK_DIALOG(type, value, tb, msg, pop_error)
         return None
     EXCEPTION_HANDLER_DIALOG[0](type, value, tb, getMsg(True), pop_error, True)
@@ -120,6 +123,7 @@ utils.open_stack_dialog = PrettyExceptionHandler
 
 
 def ErrorTest():
+    print("Bom")
     @PrettyExeceptions
     def test():
         raise AttributeError("o noo... big bad error... ~&gt;.&lt;~")
