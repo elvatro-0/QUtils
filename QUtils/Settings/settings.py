@@ -1,0 +1,79 @@
+"""This will drastically affect fishing season!"""
+
+from qgis.core import QgsSettings
+from qgis.PyQt import sip
+from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout
+from qgis.PyQt.QtGui import QPalette
+from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal
+from typing import Any, Callable
+
+def _Set(setting: str, value):
+    QgsSettings().setValue(f"QUtils/Settings/{setting}", value)
+def _Get(setting: str, default, type):
+    return QgsSettings().value(f"QUtils/Settings/{setting}", default, type)
+
+class Settings:
+    settingskey: str
+    settingslabel: str
+    settingsdefault: Any
+    settingstype: type[Any]
+    settingChanged: pyqtBoundSignal
+    instance = None
+
+    @classmethod
+    def setting(cls, value = None):
+        _return = _Get(cls.settingskey, cls.settingsdefault, cls.settingstype)
+        if value is not None and value != _return:
+            _Set(cls.settingskey, value)
+            if cls.instance is not None:
+                if sip.isdeleted(cls.instance): cls.instance = None
+                else: cls.instance.settingChanged.emit(cls.instance.setting())
+            return _Get(cls.settingskey, cls.settingsdefault, cls.settingstype)
+        return _return
+    
+    def bind(self, setter: Callable[[Any], None], changesignal: pyqtBoundSignal):
+        type(self).instance = self
+        setter(self.setting())
+        changesignal.connect(self.setting)
+        self.settingChanged.connect(setter)
+
+class PrettyErrorHandling(QVBoxLayout, Settings):
+    settingskey = "Pretty_Error_Handling"
+    settingslabel = "Pretty Error Handling"
+    settingsdefault = 1
+    settingstype = int
+    settingChanged = pyqtSignal(int)
+    def __init__(self):
+        super().__init__()
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.setRange(0, 2)
+        self.slider.setTickPosition(QSlider.TickPosition.TicksBelow)
+        self.slider.setTickInterval(1)
+        self.slider.setPageStep(1)
+        palette = self.slider.palette()
+        palette.setColor(QPalette.ColorRole.Highlight, palette.color(QPalette.ColorRole.Base))
+        self.slider.setPalette(palette)
+        self.bind(self.slider.setValue, self.slider.valueChanged)
+
+        self.label_boring = QLabel("Boring")
+        self.label_boring.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self.label_selective = QLabel("Selective")
+        self.label_selective.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.label_all = QLabel("All Pretty!!")
+        self.label_all.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.labelbox = QHBoxLayout()
+        self.labelbox.addWidget(self.label_boring, 1)
+        self.labelbox.addWidget(self.label_selective, 1)
+        self.labelbox.addWidget(self.label_all, 1)
+
+        self.addLayout(self.labelbox)
+        self.addWidget(self.slider)
+
+    class PrettyLevel:
+        Boring = 0
+        Selective = 1
+        All = 2
+
+__all__ = [
+    "PrettyErrorHandling"
+]

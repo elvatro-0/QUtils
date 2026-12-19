@@ -1,8 +1,10 @@
 from qgis.core import QgsApplication, QgsSettings
 from qgis.gui import QgisInterface
 from qgis.PyQt.QtWidgets import QAction, QMenu
+
 from .provider import QUtilsProvider
 from .ui import AsciiWidgetButton
+from QUtils.Settings.ui import SettingsAction
 from QUtils import QUtilsIcon
 
 __author__ = "Roxanne Minerals"
@@ -23,9 +25,10 @@ class QUtilsPlugin:
     def initGui(self):
         self.initProvider()
         self.widgetbutton = AsciiWidgetButton(self.iface)
+        self.settingsaction = SettingsAction(self.iface)
         self.menu = QMenu("QUtils")
         self.menu.setIcon(QUtilsIcon)
-        self.menu.addActions([self.provideraction, self.widgetbutton.action])
+        self.menu.addActions([self.provideraction, self.widgetbutton.action, self.settingsaction])
         self.iface.pluginMenu().addMenu(self.menu)
 
     def toggleprovider(self, toggled: bool):
@@ -40,6 +43,7 @@ class QUtilsPlugin:
 
     def unload(self):
         self.widgetbutton.unload()
+        self.settingsaction.unload()
         if self.provider is not None:
             QgsApplication.processingRegistry().removeProvider(self.provider)
         self.iface.pluginMenu().removeAction(self.menu.menuAction())
