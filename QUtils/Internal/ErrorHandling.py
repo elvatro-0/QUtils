@@ -127,8 +127,6 @@ def setPrettyExceptionDialog(dialog: Callable[[type[BaseException], BaseExceptio
 EXCEPTION_HANDLER_DIALOG = [PrettyExceptionHandler_Dialog]
 if utils.open_stack_dialog.__module__ != PrettyExceptionHandler.__module__:
     QGIS_STACK_DIALOG = utils.open_stack_dialog
-utils.open_stack_dialog = PrettyExceptionHandler
-
 
 def ErrorTest():
     @PrettyExeceptions
