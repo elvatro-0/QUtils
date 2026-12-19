@@ -35,7 +35,7 @@ class PrettyExeceptions:
             return self.func(*args, **kwargs)
         except Exception as exc:
             exc.prettyexception = "~>.o~"
-            if not inMainThread():
+            if not inMainThread() and PrettyErrorHandling.setting() != PrettyErrorHandling.PrettyLevel.Boring:
                 exc_type, exc_value, exc_tb = sys.exc_info()
                 message = getMsg() + "\n"
                 message += f"{'=♡'*35}=\n\n"
@@ -132,5 +132,5 @@ def ErrorTest():
     @PrettyExeceptions
     def test():
         raise AttributeError("o noo... big bad error... ~&gt;.&lt;~")
-    #test()     #for in processing algorithms
+    test()     #for in processing algorithms
     QTimer.singleShot(0, test)      #for in console scripts
