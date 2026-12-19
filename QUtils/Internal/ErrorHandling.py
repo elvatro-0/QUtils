@@ -53,12 +53,15 @@ def getMsg(html = False) -> str:
         )
 
 def PrettyExceptionHandler(type, value, tb, msg, pop_error=True):
-    setting = PrettyErrorHandling.setting()
-    pretty = getattr(value, "prettyexception", None)
-    if (pretty is None or setting == PrettyErrorHandling.PrettyLevel.Boring) and setting != PrettyErrorHandling.PrettyLevel.All:
+    try:
+        setting = PrettyErrorHandling.setting()
+        pretty = getattr(value, "prettyexception", None)
+        if (pretty is None or setting == PrettyErrorHandling.PrettyLevel.Boring) and setting != PrettyErrorHandling.PrettyLevel.All:
+            QGIS_STACK_DIALOG(type, value, tb, msg, pop_error)
+            return None
+        EXCEPTION_HANDLER_DIALOG[0](type, value, tb, getMsg(True), pop_error, True)
+    except:
         QGIS_STACK_DIALOG(type, value, tb, msg, pop_error)
-        return None
-    EXCEPTION_HANDLER_DIALOG[0](type, value, tb, getMsg(True), pop_error, True)
 
 #pretty much just a modified copy paste of qgis.utils open_stack_dialog
 def PrettyExceptionHandler_Dialog(type, value, tb, msg, pop_error=True, skipfirstframe = False):
