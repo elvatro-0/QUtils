@@ -2,7 +2,7 @@
 
 from qgis.core import QgsSettings
 from qgis.PyQt import sip
-from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout
+from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout, QCheckBox
 from qgis.PyQt.QtGui import QPalette, QColor
 from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal
 from typing import Any, Callable
@@ -12,13 +12,21 @@ def _Set(setting: str, value):
 def _Get(setting: str, default, type):
     return QgsSettings().value(f"QUtils/Settings/{setting}", default, type)
 
+def ClassSection(outer):
+    outer.settings = []
+    for value in vars(outer).values():
+        if isinstance(value, type) and issubclass(value, Settings):
+            value.settingssection = outer
+            outer.settings.append(value)
+    return outer
+
 class Settings:
     settingskey: str
     settingslabel: str
     settingsdefault: Any
     settingstype: type[Any]
     settingChanged: pyqtBoundSignal
-    settingssection = None
+    settingssection: str | type | None = None
     instance = None
 
     @classmethod
@@ -37,6 +45,34 @@ class Settings:
         setter(self.setting())
         changesignal.connect(self.setting)
         self.settingChanged.connect(setter)
+
+@ClassSection
+class FeatureProcessingSettings(QHBoxLayout):
+    settingssection = "Feature Processing"
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.settings = [setting() for setting in self.settings]
+        for setting in self.settings:
+            self.addWidget(setting, 1)
+
+    class _baseCheckBox(QCheckBox):
+        settingslabel: str
+        settingstype = bool
+        settingChanged = pyqtSignal(bool)
+        def __init__(self):
+            super().__init__(self.settingslabel)
+            self.bind(self.setChecked, self.toggled)
+
+    class FeatureIdReturn(_baseCheckBox, Settings):
+        settingskey = "Feature_Id_Return"
+        settingslabel = "Feature Id Return"
+        settingsdefault = False
+
+    class ConnectFeatures(_baseCheckBox, Settings):
+        settingskey = "Connected_Features"
+        settingslabel = "Connected Features"
+        settingsdefault = False
+
 
 class PrettyErrorHandling(QVBoxLayout, Settings):
     settingskey = "Pretty_Error_Handling"
@@ -79,5 +115,6 @@ class PrettyErrorHandling(QVBoxLayout, Settings):
         All = 2
 
 __all__ = [
-    "PrettyErrorHandling"
+    "PrettyErrorHandling",
+    "FeatureProcessingSettings"
 ]
