@@ -36,7 +36,7 @@ class PrettyExeceptions:
         except Exception as exc:
             exc.prettyexception = "~>.o~"
             if not inMainThread() and doPretty(sys.exc_info()[1]):
-                raise QgsProcessingException(prettyMessage())
+                raise QgsProcessingException(prettyMessage(True))
             raise
 if TYPE_CHECKING:
     _P = ParamSpec("_P")
@@ -44,14 +44,14 @@ if TYPE_CHECKING:
     def PrettyExeceptions(func: Callable[_P, _R]) -> Callable[_P, _R]: ...
 
 #Non-dialog version
-def prettyMessage():
+def prettyMessage(skipfirstframe = False):
     exc_type, exc_value, exc_tb = sys.exc_info()
     message = getMsg() + "\n"
     message += f"{'=♡'*35}=\n\n"
     message += f"{exc_type.__name__}: {str(exc_value)}\n"
     message += f"{'=♡'* int(len(f'{exc_type.__name__}: {str(exc_value)}') // 4)}\n\n"
     message += "Traceback (most recent call last):\n"
-    message += "".join(traceback.format_tb(exc_tb.tb_next))
+    message += "".join(traceback.format_tb(exc_tb.tb_next if skipfirstframe else exc_tb))
     return message
 
 def getMsg(html = False) -> str:
