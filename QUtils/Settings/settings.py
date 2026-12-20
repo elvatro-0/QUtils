@@ -73,6 +73,10 @@ class FeatureProcessingSettings(QHBoxLayout):
         settingslabel = "Connected Features"
         settingsdefault = False
 
+    class MaintainContainer(_baseCheckBox, Settings):
+        settingskey = "FP_Maintain_Container"
+        settingslabel = "Maintain Container"
+        settingsdefault = False
 
 class PrettyErrorHandling(QVBoxLayout, Settings):
     settingskey = "Pretty_Error_Handling"
