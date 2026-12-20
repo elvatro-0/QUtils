@@ -6,7 +6,7 @@ from qgis.PyQt.QtWidgets import QAction, QMenu
 from .provider import QUtilsProvider
 from .ui import AsciiWidgetButton
 from QUtils.Settings.ui import SettingsAction
-from QUtils.Internal.ErrorHandling import QGIS_STACK_DIALOG, PrettyExceptionHandler
+from QUtils.Internal.ErrorHandling import loadExceptHook, unloadExceptHook
 from QUtils import QUtilsIcon
 
 __author__ = "Roxanne Minerals"
@@ -32,7 +32,7 @@ class QUtilsPlugin:
         self.menu.setIcon(QUtilsIcon)
         self.menu.addActions([self.provideraction, self.widgetbutton.action, self.settingsaction])
         self.iface.pluginMenu().addMenu(self.menu)
-        utils.open_stack_dialog = PrettyExceptionHandler
+        loadExceptHook()
 
     def toggleprovider(self, toggled: bool):
         if toggled:
@@ -45,7 +45,7 @@ class QUtilsPlugin:
             self.provider = None
 
     def unload(self):
-        utils.open_stack_dialog = QGIS_STACK_DIALOG
+        unloadExceptHook()
         self.widgetbutton.unload()
         self.settingsaction.unload()
         if self.provider is not None:

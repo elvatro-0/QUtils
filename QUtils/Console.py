@@ -66,11 +66,11 @@ class Feedback(QgsProcessingFeedback):
     def complete(self):
         self.isfinished = True
         self.finished.emit(True)
-    def exception(self, exc_type, exc_value, exc_traceback):
+    def exception(self, message):
         self.isfinished = True
         self.finished.emit(False)
         if not self.isCanceled():
-            self.reportError(f"{exc_type.__name__}: {exc_value}\n{'=' * 35}=\n{''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}", True)
+            self.reportError(message, True)
         else: print("Canceled")
 
 def loadLayers(context: QgsProcessingContext):

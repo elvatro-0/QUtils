@@ -35,42 +35,55 @@ class PrettyExeceptions:
             return self.func(*args, **kwargs)
         except Exception as exc:
             exc.prettyexception = "~>.o~"
-            if not inMainThread() and PrettyErrorHandling.setting() != PrettyErrorHandling.PrettyLevel.Boring:
-                exc_type, exc_value, exc_tb = sys.exc_info()
-                message = getMsg() + "\n"
-                message += f"{'=♡'*35}=\n\n"
-                message += f"{exc_type.__name__}: {str(exc_value)}\n"
-                message += f"{'=♡'* int(len(f'{exc_type.__name__}: {str(exc_value)}') // 4)}\n\n"
-                message += "Traceback (most recent call last):\n"
-                message += "".join(traceback.format_tb(exc_tb.tb_next))
-                raise QgsProcessingException(message)
+            if not inMainThread() and doPretty(sys.exc_info()[1]):
+                raise QgsProcessingException(prettyMessage())
             raise
 if TYPE_CHECKING:
-    _P = ParamSpec("P")
-    _R = TypeVar("R")
+    _P = ParamSpec("_P")
+    _R = TypeVar("_R")
     def PrettyExeceptions(func: Callable[_P, _R]) -> Callable[_P, _R]: ...
 
+#Non-dialog version
+def prettyMessage():
+    exc_type, exc_value, exc_tb = sys.exc_info()
+    message = getMsg() + "\n"
+    message += f"{'=♡'*35}=\n\n"
+    message += f"{exc_type.__name__}: {str(exc_value)}\n"
+    message += f"{'=♡'* int(len(f'{exc_type.__name__}: {str(exc_value)}') // 4)}\n\n"
+    message += "Traceback (most recent call last):\n"
+    message += "".join(traceback.format_tb(exc_tb.tb_next))
+    return message
+
 def getMsg(html = False) -> str:
-    with open(os.path.join(os.path.dirname(__file__), "ErrorHandlingMsgs.txt"), "r") as file:
-        lefteyeclose, righteyeclose = (">", "<") if not html else ("&gt;", "&lt;")
-        day = time.strftime("%A") 
-        return random.choice([line.strip() for line in file.readlines()])\
-        .format(
-            left_close_eye=lefteyeclose,
-            right_close_eye=righteyeclose,
-            week_day=day
-        )
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "ErrorHandlingMsgs.txt"), "r", encoding="utf-8") as file:
+            lefteyeclose, righteyeclose = (">", "<") if not html else ("&gt;", "&lt;")
+            day = time.strftime("%A") 
+            return random.choice([line.strip() for line in file.readlines()])\
+            .format(
+                left_close_eye=lefteyeclose,
+                right_close_eye=righteyeclose,
+                week_day=day
+            )
+    except Exception:
+        return "Somehow you managed to even break the random message generator... kinda impressed.."
+
+def doPretty(value):
+    if not pluginLoaded(): return False
+    setting = PrettyErrorHandling.setting()
+    pretty = getattr(value, "prettyexception", None)
+    if (pretty is None or setting == PrettyErrorHandling.PrettyLevel.Boring) and setting != PrettyErrorHandling.PrettyLevel.All:
+        return False
+    return True
 
 def PrettyExceptionHandler(type, value, tb, msg, pop_error=True):
     try:
-        setting = PrettyErrorHandling.setting()
-        pretty = getattr(value, "prettyexception", None)
-        if (pretty is None or setting == PrettyErrorHandling.PrettyLevel.Boring) and setting != PrettyErrorHandling.PrettyLevel.All:
-            QGIS_STACK_DIALOG(type, value, tb, msg, pop_error)
+        if not doPretty(value):
+            getQGIS_STACK_DIALOG()(type, value, tb, msg, pop_error)
             return None
         EXCEPTION_HANDLER_DIALOG[0](type, value, tb, getMsg(True), pop_error, True)
-    except:
-        QGIS_STACK_DIALOG(type, value, tb, msg, pop_error)
+    except Exception:
+        getQGIS_STACK_DIALOG()(type, value, tb, msg, pop_error)
 
 #pretty much just a modified copy paste of qgis.utils open_stack_dialog
 def PrettyExceptionHandler_Dialog(type, value, tb, msg, pop_error=True, skipfirstframe = False):
@@ -129,12 +142,57 @@ def setPrettyExceptionDialog(dialog: Callable[[type[BaseException], BaseExceptio
     EXCEPTION_HANDLER_DIALOG[0] = dialog
 
 EXCEPTION_HANDLER_DIALOG = [PrettyExceptionHandler_Dialog]
-if utils.open_stack_dialog.__module__ != PrettyExceptionHandler.__module__:
+
+def getQGIS_STACK_DIALOG():
+    if pluginLoaded():
+        return QGIS_STACK_DIALOG
+    return utils.open_stack_dialog
+
+def QUtilsExceptHook(type, value, tb):
+    if FEEDBACKHOOK is not None:
+        message = prettyMessage() if doPretty(value) else f"{type.__name__}: {value}\n{'=' * 35}=\n{''.join(traceback.format_exception(type, value, tb))}"
+        FEEDBACKHOOK(message)
+        return None
+    utils.qgis_excepthook(type, value, tb)
+
+FEEDBACKHOOK = globals().get("FEEDBACKHOOK", None)
+feedbackhook_save = globals().get("feedbackhook_save", None)
+
+#None exception argument runs an unload
+def FeedbackHook(exception: Callable[[str], None] | None = None):
+    global FEEDBACKHOOK, feedbackhook_save
+    if exception is None:
+        sys.excepthook = feedbackhook_save or utils.qgis_excepthook
+        FEEDBACKHOOK = None
+        return None
+    if FEEDBACKHOOK is None:
+        feedbackhook_save = sys.excepthook
+    sys.excepthook = QUtilsExceptHook
+    FEEDBACKHOOK = exception
+
+def pluginLoaded() -> bool:
+    return globals().get("PLUGIN_LOADED", False)
+
+#only to be run in plugin initGui() and unload(), would not reccommend running these anywhere else!
+def loadExceptHook():
+    if pluginLoaded(): return None
+    global FEEDBACKHOOK, feedbackhook_save, PLUGIN_LOADED, QGIS_STACK_DIALOG
     QGIS_STACK_DIALOG = utils.open_stack_dialog
+    utils.open_stack_dialog = PrettyExceptionHandler
+    sys.excepthook = QUtilsExceptHook
+    feedbackhook_save = QUtilsExceptHook
+    FEEDBACKHOOK = None
+    PLUGIN_LOADED = True
+def unloadExceptHook():
+    global FEEDBACKHOOK, feedbackhook_save, PLUGIN_LOADED
+    PLUGIN_LOADED = False
+    FEEDBACKHOOK = None
+    utils.open_stack_dialog = QGIS_STACK_DIALOG
+    sys.excepthook = utils.qgis_excepthook
 
 def ErrorTest():
     @PrettyExeceptions
     def test():
         raise AttributeError("o noo... big bad error... ~&gt;.&lt;~")
-    test()     #for in processing algorithms
+    #test()     #for in processing algorithms
     QTimer.singleShot(0, test)      #for in console scripts

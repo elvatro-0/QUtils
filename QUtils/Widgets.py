@@ -85,7 +85,7 @@ from typing import Any, Literal, Callable
 from bisect import bisect_left
 import re, sys
 
-from .Internal.ErrorHandling import PrettyExeceptions
+from .Internal.ErrorHandling import PrettyExeceptions, FeedbackHook
 from .Storage import *
 
 __author__ = "Roxanne Minerals"
@@ -639,8 +639,7 @@ class FeedbackWidget(QWidget):
         self.feedback = feedback
         if self.feedback.widget is None:
             self.feedback.widget = self
-        self.sysexcepthook = sys.excepthook
-        sys.excepthook = self.feedback.exception
+        FeedbackHook(self.feedback.exception)
         buttonsize = QSize(int(self.size().width() * 0.07), int(self.size().height() * 0.04))
         squaresize = QSize(buttonsize.height(), buttonsize.height())
         self.log = SimpleTextEdit(readOnly=True)
@@ -811,7 +810,7 @@ class FeedbackWidget(QWidget):
                 tab.elapsedappendbutton.clicked.connect(lambda: QTimer.singleShot(0, self._updateAppend))
                 tab.linenumberappendbutton.clicked.connect(lambda: QTimer.singleShot(0, self._updateAppend))
                 tab.linefinder.close()
-                sys.excepthook = self.feedback.exception
+                FeedbackHook(self.feedback.exception)
         self.tabs.addTab(tab, name)
         QgsApplication.processEvents()
 
@@ -836,7 +835,7 @@ class FeedbackWidget(QWidget):
         if self.bar.value() > 50:
             self.barpalette.setColor(QPalette.ColorRole.HighlightedText, Color("#1d1d1d"))
         if complete:
-            sys.excepthook = self.sysexcepthook
+            FeedbackHook() #empty unloads
             if raised: self.bar.setFormat(f"Exception Raised - {PrettyNumber(self.elapsed.elapsed() / 1000)} Seconds")
             else: self.bar.setFormat(f"Complete in {PrettyNumber(self.elapsed.elapsed() / 1000)} Seconds")
         self.bar.setPalette(self.barpalette)
