@@ -7,7 +7,7 @@ from qgis.core import QgsProcessingException, Qgis, QgsMessageOutput
 from qgis.PyQt.QtCore import QCoreApplication, QTimer, QThread
 from qgis import utils
 from types import TracebackType
-from typing import Callable
+from typing import Callable, TYPE_CHECKING, ParamSpec, TypeVar
 import functools, traceback, sys, os, random, time
 
 from QUtils.Settings import PrettyErrorHandling
@@ -45,6 +45,10 @@ class PrettyExeceptions:
                 message += "".join(traceback.format_tb(exc_tb.tb_next))
                 raise QgsProcessingException(message)
             raise
+if TYPE_CHECKING:
+    _P = ParamSpec("P")
+    _R = TypeVar("R")
+    def PrettyExeceptions(func: Callable[_P, _R]) -> Callable[_P, _R]: ...
 
 def getMsg(html = False) -> str:
     with open(os.path.join(os.path.dirname(__file__), "ErrorHandlingMsgs.txt"), "r") as file:
