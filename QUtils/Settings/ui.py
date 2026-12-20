@@ -32,7 +32,7 @@ class SettingsWidget(QWidget):
         for widget in widgets:
             section = widget.settingssection
             if isinstance(section, type) and issubclass(section, QLayout):
-                sectionname = section.settingssection
+                sectionname = section.sectionname
                 if sectionname in self.registeredsettings_sections.keys():
                     continue
                 collapsebox = QgsCollapsibleGroupBox(sectionname)

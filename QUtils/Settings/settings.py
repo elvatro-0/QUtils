@@ -48,7 +48,7 @@ class Settings:
 
 @ClassSection
 class FeatureProcessingSettings(QHBoxLayout):
-    settingssection = "Feature Processing"
+    sectionname = "Feature Processing"
     def __init__(self, parent):
         super().__init__(parent)
         self.settings = [setting() for setting in self.settings]
