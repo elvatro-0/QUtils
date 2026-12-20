@@ -94,14 +94,14 @@ class SettingsWidget(QWidget):
     def applySettings(self, close = False):
         Settings.applyStage()
         if close: self.close()
-        self.setWindowTitle(self.windowTitle().strip("*"))
+        self.setWindowTitle(self.windowTitle().removeprefix("● "))
 
     def starTitle(self):
-        if all(bool(Settings.getSettingsStaging().get(type(setting), setting.setting()) == setting.setting()) for setting in self.registeredsettings.values()):
-            self.setWindowTitle(self.windowTitle().strip("*"))
+        if not Settings.getSettingsStaging():
+            self.setWindowTitle(self.windowTitle().removeprefix("● "))
             return None
-        elif "*" not in self.windowTitle():
-            self.setWindowTitle(f"*{self.windowTitle()}")
+        elif "●" not in self.windowTitle():
+            self.setWindowTitle(f"● {self.windowTitle()}")
 
     def resetSettings(self):
         for setting in self.registeredsettings.values():
@@ -110,7 +110,7 @@ class SettingsWidget(QWidget):
 
     def closeEvent(self, a0):
         Settings.cancelStage()
-        self.setWindowTitle(self.windowTitle().strip("*"))
+        self.setWindowTitle(self.windowTitle().removeprefix("● "))
         return super().closeEvent(a0)
 
 class SettingsAction(QAction):
