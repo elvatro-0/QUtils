@@ -143,6 +143,12 @@ class FeatureProcessingSettings(QHBoxLayout):
         settingsdefault = False
         tooltip = "The default maintaincontainer argument when creating a FeatureProcessing through VectorProcessing.Features()"
 
+    class BulkBufferUpdate(BaseCheckBox, Settings):
+        settingskey =  "FP_Bulk_Buffer_update"
+        settingslabel = "Bulk Buffer Updating"
+        settingsdefault = False
+        tooltip = "The default value for all FeatureProcessings (cursor and container construction) BulkBufferUpdate flag"
+
 class PrettyErrorHandling(QVBoxLayout, Settings):
     settingskey = "Pretty_Error_Handling"
     settingslabel = "Pretty Error Handling"

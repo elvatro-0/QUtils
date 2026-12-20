@@ -914,7 +914,7 @@ class FeatureProcessing:
                 self._featureidreturn = FeatureProcessingSettings.FeatureIdReturn.setting()
         self.request = request
         self._bulkbuffer: FeatureProcessing._BufferStore | None = None
-        self._bulkbufferupdate = False
+        self._bulkbufferupdate = FeatureProcessingSettings.BulkBufferUpdate.setting()
         self.connectfeatures = FeatureProcessingSettings.ConnectFeatures.setting()
         if self:
             self._firstfeature = next(self.featurestore.getFeatures())
