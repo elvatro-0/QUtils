@@ -31,28 +31,67 @@ class Settings:
     settingsdefault: Any
     settingstype: type[Any]
     settingChanged: pyqtBoundSignal
+    settingStaged: pyqtBoundSignal
     settingssection: str | type | None = None
     settingsisUI = True
     instance = None
 
     @classmethod
     def setting(cls, value = None):
-        _return = _Get(cls.settingskey, cls.settingsdefault, cls.settingstype)
-        if value is not None and value != _return:
+        if value is None:
+            if _Get(GlobalDefaultValues.settingskey, GlobalDefaultValues.settingsdefault, GlobalDefaultValues.settingstype) and cls not in ignoreGlobalOverides:
+                return cls.settingsdefault
+            return _Get(cls.settingskey, cls.settingsdefault, cls.settingstype)
+        _Set(cls.settingskey, value)
+        cls._sync(value)
+
+    @classmethod
+    def _sync(cls, value):
+        if cls.instanceValid():
+            cls.instance.settingChanged.emit(value)
+
+    @classmethod
+    def instanceValid(cls) -> bool:
+        if cls.instance is None:
+            return False
+        if sip.isdeleted(cls.instance):
+            cls.instance = None
+            return False
+        return True
+
+    @classmethod
+    def stage(cls, value):
+        if value == cls.setting():
+            settingsStaging.pop(cls, None)
+        else:
+            settingsStaging[cls] = value
+        if cls.instanceValid():
+            cls.instance.settingStaged.emit(value)
+
+    @staticmethod
+    def applyStage():
+        for cls, value in settingsStaging.items():
             _Set(cls.settingskey, value)
-            if cls.instance is not None:
-                if sip.isdeleted(cls.instance): cls.instance = None
-                else: cls.instance.settingChanged.emit(cls.instance.setting())
-            _return = _Get(cls.settingskey, cls.settingsdefault, cls.settingstype)
-        if _Get(GlobalDefaultValues.settingskey, GlobalDefaultValues.settingsdefault, GlobalDefaultValues.settingstype) and cls not in ignoreGlobalOverides:
-            _return = cls.settingsdefault
-        return _return
+        settingsStaging.clear()
+
+    @staticmethod
+    def cancelStage():
+        clss = list(settingsStaging.keys())
+        for cls in clss:
+            cls._sync(cls.setting())
+        settingsStaging.clear()
+
+    @staticmethod
+    def getSettingsStaging():
+        return settingsStaging
     
     def bind(self, setter: Callable[[Any], None], changesignal: pyqtBoundSignal):
         type(self).instance = self
         setter(self.setting())
-        changesignal.connect(self.setting)
+        changesignal.connect(self.stage)
         self.settingChanged.connect(setter)
+
+settingsStaging: dict[type[Settings], Any] = {}
 
 @IgnoreGlobalOverides
 class GlobalDefaultValues(Settings):
@@ -72,6 +111,7 @@ class BaseCheckBox(QCheckBox, BaseSettingsWidget):
     settingslabel: str
     settingstype = bool
     settingChanged = pyqtSignal(bool)
+    settingStaged = pyqtSignal(bool)
     def __init__(self):
         super().__init__(self.settingslabel)
         self.bind(self.setChecked, self.toggled)
@@ -89,16 +129,19 @@ class FeatureProcessingSettings(QHBoxLayout):
         settingskey = "Feature_Id_Return"
         settingslabel = "Feature Id Return"
         settingsdefault = False
+        tooltip = "The default value for all FeatureProcessing container-construction's featureIdReturn flag"
 
     class ConnectFeatures(BaseCheckBox, Settings):
         settingskey = "Connected_Features"
         settingslabel = "Connected Features"
         settingsdefault = False
+        tooltip = "The default value for all FeatureProcessings (cursor and container construction) connectfeatures flag"
 
     class MaintainContainer(BaseCheckBox, Settings):
         settingskey = "FP_Maintain_Container"
         settingslabel = "Maintain Container"
         settingsdefault = False
+        tooltip = "The default maintaincontainer argument when creating a FeatureProcessing through VectorProcessing.Features()"
 
 class PrettyErrorHandling(QVBoxLayout, Settings):
     settingskey = "Pretty_Error_Handling"
@@ -106,6 +149,7 @@ class PrettyErrorHandling(QVBoxLayout, Settings):
     settingsdefault = 1
     settingstype = int
     settingChanged = pyqtSignal(int)
+    settingStaged = pyqtSignal(int)
     def __init__(self):
         super().__init__()
         self.slider = QSlider(Qt.Orientation.Horizontal)

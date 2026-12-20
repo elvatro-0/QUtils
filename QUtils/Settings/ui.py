@@ -4,15 +4,17 @@ from qgis.core import QgsApplication
 from qgis.utils import iface
 from qgis.gui import QgisInterface, QgsCollapsibleGroupBox
 from qgis.PyQt import sip
-from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtWidgets import QWidget, QFormLayout, QAction, QApplication, QLayout
-from typing import TYPE_CHECKING
+from qgis.PyQt.QtCore import Qt, QSize
+from qgis.PyQt.QtWidgets import QWidget, QFormLayout, QAction, QApplication, QLayout, QVBoxLayout, QLabel, QHBoxLayout
+from qgis.PyQt.QtGui import QPalette
+from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from PyQt5.QtWidgets import QAction
     class iface(QgisInterface):
         pass
 
 from QUtils import QUtilsIcon
+from QUtils.Widgets import paintedSimpleInfoWidget, PushButton
 from .settings import Settings
 widgets = Settings.__subclasses__()
 
@@ -25,9 +27,10 @@ class SettingsWidget(QWidget):
         self.move(iface.mainWindow().x() + int(self.width() // 2), iface.mainWindow().y() + int(self.height() // 2))
         self.setWindowTitle("QUtils Settings")
         self.setWindowIcon(QUtilsIcon)
-        self.box = QFormLayout(self)
+        self.page = QVBoxLayout(self)
+        self.box = QFormLayout()
         self.box.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
-        self.registeredsettings = {}
+        self.registeredsettings: dict[str, Settings] = {}
         self.registeredsettings_sections = {}
         for widget in widgets:
             if not widget.settingsisUI:
@@ -43,9 +46,11 @@ class SettingsWidget(QWidget):
                 self.registeredsettings_sections[sectionname] = collapsebox
                 for setting in collapsebox._layout.settings:
                     self.registeredsettings[setting.settingskey] = setting
+                    setting.settingStaged.connect(self.starTitle)
                 self.box.addRow(collapsebox)
                 continue
             widget = widget()
+            widget.settingStaged.connect(self.starTitle)
             rowargs = (f"<b>{widget.settingslabel}</b>", widget)
             self.registeredsettings[widget.settingskey] = widget
             if widget.settingssection is not None:
@@ -61,6 +66,52 @@ class SettingsWidget(QWidget):
                 self.registeredsettings_sections[section] = collapsebox
                 rowargs = (collapsebox,)
             self.box.addRow(*rowargs)
+
+        self.bottom = paintedSimpleInfoWidget(self, colour=self.palette().color(QPalette.ColorRole.Button).name(), roundness=(6, 6))
+        self.bottomlayout = QHBoxLayout(self.bottom)
+        self.bottomlayout.setAlignment(Qt.AlignmentFlag.AlignBottom)
+        careful = QLabel('<div style="font-size: 10pt;"><b>Stuff Can Break! ~&gt;.&lt;~</b></div>')
+        buttonsize = QSize(int(self.minimumWidth() * 0.1), int(self.minimumHeight() * 0.07))
+        self.cancelbutton = PushButton(buttonsize, "Cancel", tooltip="Ctrl+Click to Cancel without closing")
+        self.okbutton = PushButton(buttonsize, "Ok")
+        self.applybutton = PushButton(buttonsize, "Apply")
+        self.defaultsbutton = PushButton(buttonsize, "Reset", tooltip="Reset all settings to their default value")
+        self.bottomlayout.addWidget(careful)
+        self.bottomlayout.addStretch(1)
+        self.bottomlayout.addWidget(self.okbutton)
+        self.bottomlayout.addWidget(self.cancelbutton)
+        self.bottomlayout.addWidget(self.applybutton)
+        self.bottomlayout.addWidget(self.defaultsbutton)
+
+        self.cancelbutton.clicked.connect(lambda: self.close() if not QApplication.keyboardModifiers() == Qt.KeyboardModifier.ControlModifier else Settings.cancelStage())
+        self.applybutton.clicked.connect(lambda: self.applySettings())
+        self.okbutton.clicked.connect(lambda: self.applySettings(True))
+        self.defaultsbutton.clicked.connect(self.resetSettings)
+
+        self.page.addLayout(self.box)
+        self.page.addWidget(self.bottom, alignment=Qt.AlignmentFlag.AlignBottom)
+
+    def applySettings(self, close = False):
+        Settings.applyStage()
+        if close: self.close()
+        self.setWindowTitle(self.windowTitle().strip("*"))
+
+    def starTitle(self):
+        if all(bool(Settings.getSettingsStaging().get(type(setting), setting.setting()) == setting.setting()) for setting in self.registeredsettings.values()):
+            self.setWindowTitle(self.windowTitle().strip("*"))
+            return None
+        elif "*" not in self.windowTitle():
+            self.setWindowTitle(f"*{self.windowTitle()}")
+
+    def resetSettings(self):
+        for setting in self.registeredsettings.values():
+            setting.stage(setting.settingsdefault)
+            setting._sync(setting.settingsdefault)
+
+    def closeEvent(self, a0):
+        Settings.cancelStage()
+        self.setWindowTitle(self.windowTitle().strip("*"))
+        return super().closeEvent(a0)
 
 class SettingsAction(QAction):
     def __init__(self, iface):
