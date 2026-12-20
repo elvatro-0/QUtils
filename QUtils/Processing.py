@@ -317,7 +317,7 @@ class BaseLayerProcesser(FlexibleMapLayer):
     def ProcessingOutput(self, processdict: dict, output: str | int = 0) -> str | Carrier | None:
         if isinstance(output, str):
             if output not in processdict.keys():
-                raise QgsProcessingException(f"output {output} does not exist", self.feedback)
+                raise QgsProcessingException(f"output {output} does not exist")
             elif not is_pointerStr(processdict[output], self.context):
                 self.feedback.pushWarning(f"output {output} is not pointer string.")
                 self.feedback.pushInfo(f"{output}: {processdict[output]}")
@@ -718,7 +718,7 @@ class VectorProcessing(BaseLayerProcesser):
             if self.simpleWktType() == "Point": point = feature.geometry()
             elif self.simpleWktType() == "Line": point = feature.geometry().interpolate(feature.geometry().length() / 2)
             elif self.simpleWktType() == "Polygon": point = feature.geometry().centroid()
-            else: raise QgsProcessingException(f"Geometry of {self.id()} does not support center locating operation", self.feedback)
+            else: raise QgsProcessingException(f"Geometry of {self.id()} does not support center locating operation")
             pointfeature.setGeometry(point)
             pointfeature.setFields(fields)
             pointfeature.setAttributes(feature.attributes())
@@ -881,7 +881,7 @@ class FeatureProcessing:
                     features_context.commitChanges()
                     features_context = Carrier(features_context, FeatureProcessingSettings.FeatureIdReturn.setting(), key={"featurestore": 0, "featureidreturn": 1})
                 else:
-                    raise QgsProcessingException(f"{features_context} is unsupported as features input. If you meant to input a QgsVectorLayer, you did it wrong.", self.feedback)
+                    raise QgsProcessingException(f"{features_context} is unsupported as features input. If you meant to input a QgsVectorLayer, you did it wrong.")
             if isinstance(features_context, Carrier):
                 self._featureidreturn: bool = features_context["featureidreturn"]
                 self.featurestore: VectorProcessing = features_context["featurestore"]
@@ -1078,9 +1078,9 @@ class FeatureProcessing:
     def addFeature(self, feature, id: int = None):
         feature = QgsFeature(feature)
         if id is not None and self.fidExists(id):
-            raise QgsProcessingException(f"fid {id} already exists in container.", self.feedback)
+            raise QgsProcessingException(f"fid {id} already exists in container.")
         elif id is None and self.fidExists(feature.id()):
-            raise QgsProcessingException(f"fid {feature.id()} already exists in container.", self.feedback)
+            raise QgsProcessingException(f"fid {feature.id()} already exists in container.")
         self._fid_(feature)
         feature["_fid_"] = feature.id() if id is None else id
         self.featurestore.startEditing()
@@ -1110,7 +1110,7 @@ class FeatureProcessing:
             feature = _qgsfeaturestore.features()[fid]
             if self.fidExists(feature.id()):
                 if maintainfid:
-                    raise QgsProcessingException(f"fid {feature.id()} already exists in container.", self.feedback)
+                    raise QgsProcessingException(f"fid {feature.id()} already exists in container.")
                 featureid = mNextFeatureId[self.featurestore.id()] + 1
             else:
                 featureid = feature.id()
@@ -1198,7 +1198,7 @@ class FeatureProcessing:
         def setId(self, id):
             """only updates the \_fid_"""
             if self._instance.fidExists(id):
-                raise QgsProcessingException(f"id {id} already exists", self._instance.feedback)
+                raise QgsProcessingException(f"id {id} already exists")
             self["_fid_"] = id
             self._update_both()
             super().setId(id)
@@ -1222,7 +1222,7 @@ class FeatureProcessing:
         def updateContainer(self):
             if self._instance._bulkbufferupdate:
                 if self._instance._bulkbuffer is None:
-                    raise QgsProcessingException("Buffer Store is not initialised on this cursor", self._instance.feedback)
+                    raise QgsProcessingException("Buffer Store is not initialised on this cursor")
                 for feature in self._instance._bulkbuffer:
                     feature = QgsFeature(feature) #_bulkbuffer always returns features with _fid_ as the id
                     feature.setId(self._instance.featureIdToLayerFid(feature.id()))
@@ -1261,13 +1261,13 @@ class FeatureProcessing:
                 self.instance: FeatureProcessing.ConnectedFeature
                 if self.method.__name__ == "setAttribute":
                     if args[0] == "_fid_" or args[0] == 0:
-                        raise QgsProcessingException("Cannot change \_fid_ attribute. Call setId() instead.", self.instance._instance.feedback)
+                        raise QgsProcessingException("Cannot change \_fid_ attribute. Call setId() instead.")
                 elif self.method.__name__ == "setAttributes":
                     if args[0][0] != self.instance["_fid_"]:
-                        raise QgsProcessingException("Cannot change \_fid_ attribute. Call setId() instead.", self.instance._instance.feedback)
+                        raise QgsProcessingException("Cannot change \_fid_ attribute. Call setId() instead.")
                 elif self.method.__name__ == "deleteAttribute":
                     if args[0] == 0 or args[0] == "_fid_":
-                        raise QgsProcessingException("Cannot delete \_fid_ attribute", self.instance._instance.feedback)
+                        raise QgsProcessingException("Cannot delete \_fid_ attribute")
                 _return = self.method(*args, **kwargs)
                 self.instance._update()
                 return _return
@@ -1277,7 +1277,7 @@ class FeatureProcessing:
             _return = super().__getattribute__(name)
             if callable(_return) and name not in object.__getattribute__(self, "__dict__") and name not in vars(FeatureProcessing.ConnectedFeature) and not name.startswith("__"):
                 if _return.__name__ == "setFields":
-                    raise QgsProcessingException("Cannot setFields on individual connected features. addFields on the container.", self._instance.feedback)
+                    raise QgsProcessingException("Cannot setFields on individual connected features. addFields on the container.")
                 return FeatureProcessing.ConnectedFeature._methodCaller(_return, self)
             return _return
     class ConnectedFeature_Buffer(ConnectedFeature):
@@ -1337,13 +1337,13 @@ class FeatureProcessing:
             rename = False
             if isinstance(self.method.__self__, QgsVectorDataProvider):
                 if self.method.__name__ == "renameAttributes":
-                    if 0 in args[0].keys(): raise QgsProcessingException("Cannot rename '_fid_' field", self.instance.feedback)
+                    if 0 in args[0].keys(): raise QgsProcessingException("Cannot rename '_fid_' field")
                     elif self.instance._bulkbuffer != None: datarename = True
             elif self.method.__name__ == "renameAttribute":
-                if 0 == args[0]: raise QgsProcessingException("Cannot rename '_fid_' field", self.instance.feedback)
+                if 0 == args[0]: raise QgsProcessingException("Cannot rename '_fid_' field")
                 elif self.instance._bulkbuffer != None: rename = True
             elif self.method.__name__  == "deleteAttributes" or self.method.__name__ == "deleteAttribute":
-                if 0 == args[0] or 0 in args[0]: raise QgsProcessingException("Cannot delete '_fid_' field", self.instance.feedback)
+                if 0 == args[0] or 0 in args[0]: raise QgsProcessingException("Cannot delete '_fid_' field")
 
             before: list = self.instance.featurestore.fields().names()
             beforemaxid = 0
@@ -1571,14 +1571,14 @@ class RasterProcessing(BaseLayerProcesser):
         rect = QgsRectangle(QgsPointXY(*rectifyTL(*self.colRowToXY(col, row))), QgsPointXY(*rectifyLR(*self.colRowToXY(col + size[0] - 1, row + size[1] - 1))))
         block: QgsRasterBlock = self.dataProvider().block(band, rect, *size)
         if not block.isValid():
-            raise QgsProcessingException(f"Invalid block: col {col}, row {row}!", self.feedback)
+            raise QgsProcessingException(f"Invalid block: col {col}, row {row}!")
         return block
 
     @PrettyExeceptions
     def iterateRasterBlocks(self, size: tuple[int, int] | int, band: int = 1):
         if isinstance(size, int): size = (size, size)
         if not (self.width() / size[0]).is_integer() or not (self.height() / size[1]).is_integer():
-            raise QgsProcessingException("block size does not tile evenly into raster", self.feedback)
+            raise QgsProcessingException("block size does not tile evenly into raster")
         for rowblock in range(int(self.height() // size[1])):
             for colblock in range(int(self.width() // size[0])):
                 col = colblock * size[0]
