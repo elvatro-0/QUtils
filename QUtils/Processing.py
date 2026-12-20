@@ -76,6 +76,7 @@ from .Widgets import newFeedbackTab
 from .QVariantHook import installPointerString
 from .Internal.Legacy import ListSlicer
 from .Storage import *
+from .Settings import *
 
 
 __author__ = "Roxanne Minerals"
@@ -464,7 +465,7 @@ class VectorProcessing(BaseLayerProcesser):
         return self.newLayerObject(ListSlicer(self, input_slice, self.feedback, self.context))
 
     def requestedFeatures(self, request: QgsFeatureRequest | str | list[int], name: str = "Selected_Features_Layer"):
-        features = self.Features(request)
+        features = self.Features(request, False)
         layer = self.newLayerObject(NewVectorLayer(self.wkbType(), self.context, name).id())
         layer.startEditing()
         layer.setCrs(self.crs())
@@ -508,7 +509,7 @@ class VectorProcessing(BaseLayerProcesser):
                 field.setName(f"{field.name()}_")
             checkedfields.append(field)
 
-        features = self.Features()
+        features = self.Features(maintaincontainer=False)
         features.setConnectFeatures(False)
         features.setFeatureIdReturn(True)
 
@@ -637,7 +638,7 @@ class VectorProcessing(BaseLayerProcesser):
         ringsize = diameter / 2 / rings
         geomlist = []
         for buffer_i in range(1, rings + 1):
-            for i, feature in enumerate(self.Features()):
+            for i, feature in enumerate(self.Features(maintaincontainer=False)):
                 buffer: QgsGeometry = feature.geometry().buffer(ringsize * buffer_i, segments)
                 buffer_combined = buffer if i == 0 else buffer_combined.combine(buffer)
                 if self.feedback.isCanceled(): raise QgsProcessingException("Cancelled")
@@ -778,11 +779,14 @@ class VectorProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>  Vector to Feature Conversion  <<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def Features(self, request: QgsFeatureRequest | str | list[int] = NO_REQUEST, maintaincontainer = False):
+    def Features(self, request: QgsFeatureRequest | str | list[int] = NO_REQUEST, maintaincontainer: bool = None):
         """
         :param maintaincontainer: dictates if this layer should be the container FeatureProcessing iterates over (if True),
-        or if the features should be iterated over separately in a new container (if False)
+        or if the features should be iterated over separately in a new container (if False)\n
+            If None, defaults to settings default.
         """
+        if maintaincontainer is None:
+            maintaincontainer = FeatureProcessingSettings.MaintainContainer.setting()
         if maintaincontainer:
             return FeatureProcessing(self, self.context, self.feedback, request=request)
         return FeatureProcessing(self.getFeatures(), self.context, self.feedback, request=request)
@@ -862,7 +866,7 @@ class FeatureProcessing:
             self.featurestore.dataProvider().addAttributes(NewFields(("_fid_", FieldType.int64)))
             self.featurestore.commitChanges()
             self.cursor = self.featurestore.getFeatures()
-            self._featureidreturn = False
+            self._featureidreturn = FeatureProcessingSettings.FeatureIdReturn.setting()
         else:
             self.context: QgsProcessingContext = context_feedback
             self.feedback: QgsProcessingFeedback = feedback_geometry
@@ -875,7 +879,7 @@ class FeatureProcessing:
                     for fid in features_context.allFeatureIds():
                         features_context.changeAttributeValue(fid, fieldid, fid)
                     features_context.commitChanges()
-                    features_context = Carrier(features_context, False, key={"featurestore": 0, "featureidreturn": 1})
+                    features_context = Carrier(features_context, FeatureProcessingSettings.FeatureIdReturn.setting(), key={"featurestore": 0, "featureidreturn": 1})
                 else:
                     raise QgsProcessingException(f"{features_context} is unsupported as features input. If you meant to input a QgsVectorLayer, you did it wrong.", self.feedback)
             if isinstance(features_context, Carrier):
@@ -907,11 +911,11 @@ class FeatureProcessing:
                 featurestore.commitChanges()
                 self.featurestore = featurestore
                 self.cursor = self.featurestore.getFeatures(request)
-                self._featureidreturn = False
+                self._featureidreturn = FeatureProcessingSettings.FeatureIdReturn.setting()
         self.request = request
         self._bulkbuffer: FeatureProcessing._BufferStore | None = None
         self._bulkbufferupdate = False
-        self.connectfeatures = False
+        self.connectfeatures = FeatureProcessingSettings.ConnectFeatures.setting()
         if self:
             self._firstfeature = next(self.featurestore.getFeatures())
             self.cursorposition = self._firstfeature

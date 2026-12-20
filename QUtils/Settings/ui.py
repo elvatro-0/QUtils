@@ -30,6 +30,8 @@ class SettingsWidget(QWidget):
         self.registeredsettings = {}
         self.registeredsettings_sections = {}
         for widget in widgets:
+            if not widget.settingsisUI:
+                continue
             section = widget.settingssection
             if isinstance(section, type) and issubclass(section, QLayout):
                 sectionname = section.sectionname

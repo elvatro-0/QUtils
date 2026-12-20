@@ -20,6 +20,11 @@ def ClassSection(outer):
             outer.settings.append(value)
     return outer
 
+ignoreGlobalOverides = []
+def IgnoreGlobalOverides(cls):
+    ignoreGlobalOverides.append(cls)
+    return cls
+
 class Settings:
     settingskey: str
     settingslabel: str
@@ -27,6 +32,7 @@ class Settings:
     settingstype: type[Any]
     settingChanged: pyqtBoundSignal
     settingssection: str | type | None = None
+    settingsisUI = True
     instance = None
 
     @classmethod
@@ -37,7 +43,9 @@ class Settings:
             if cls.instance is not None:
                 if sip.isdeleted(cls.instance): cls.instance = None
                 else: cls.instance.settingChanged.emit(cls.instance.setting())
-            return _Get(cls.settingskey, cls.settingsdefault, cls.settingstype)
+            _return = _Get(cls.settingskey, cls.settingsdefault, cls.settingstype)
+        if _Get(GlobalDefaultValues.settingskey, GlobalDefaultValues.settingsdefault, GlobalDefaultValues.settingstype) and cls not in ignoreGlobalOverides:
+            _return = cls.settingsdefault
         return _return
     
     def bind(self, setter: Callable[[Any], None], changesignal: pyqtBoundSignal):
@@ -45,6 +53,15 @@ class Settings:
         setter(self.setting())
         changesignal.connect(self.setting)
         self.settingChanged.connect(setter)
+
+@IgnoreGlobalOverides
+class GlobalDefaultValues(Settings):
+    settingskey = "Use_Global_Default_Values"
+    settingslabel = ""
+    settingsdefault = False
+    settingstype = bool
+    settingChanged = pyqtSignal(bool)
+    settingsisUI = False
 
 @ClassSection
 class FeatureProcessingSettings(QHBoxLayout):

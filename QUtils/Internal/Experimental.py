@@ -14,7 +14,7 @@ class VectorProcessing_Experimental(VectorProcessing):
 
     @PrettyExeceptions
     def longestPath(self, startingcoord: QgsPointXY, printfeedback = True):
-        clone = self.Features()
+        clone = self.Features(maintaincontainer=False)
         clone.setFeatureIdReturn(True)
         clone.startEditing()
         clone.dataProvider().addAttributes(NewFields(("OLD_SELF", FieldType.array)))
