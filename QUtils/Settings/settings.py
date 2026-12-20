@@ -63,6 +63,19 @@ class GlobalDefaultValues(Settings):
     settingChanged = pyqtSignal(bool)
     settingsisUI = False
 
+class BaseSettingsWidget:
+    tooltip: str = None
+    def __init__(self):
+        if self.tooltip: self.setToolTip(self.tooltip)
+
+class BaseCheckBox(QCheckBox, BaseSettingsWidget):
+    settingslabel: str
+    settingstype = bool
+    settingChanged = pyqtSignal(bool)
+    def __init__(self):
+        super().__init__(self.settingslabel)
+        self.bind(self.setChecked, self.toggled)
+
 @ClassSection
 class FeatureProcessingSettings(QHBoxLayout):
     sectionname = "Feature Processing"
@@ -72,25 +85,17 @@ class FeatureProcessingSettings(QHBoxLayout):
         for setting in self.settings:
             self.addWidget(setting, 1)
 
-    class _baseCheckBox(QCheckBox):
-        settingslabel: str
-        settingstype = bool
-        settingChanged = pyqtSignal(bool)
-        def __init__(self):
-            super().__init__(self.settingslabel)
-            self.bind(self.setChecked, self.toggled)
-
-    class FeatureIdReturn(_baseCheckBox, Settings):
+    class FeatureIdReturn(BaseCheckBox, Settings):
         settingskey = "Feature_Id_Return"
         settingslabel = "Feature Id Return"
         settingsdefault = False
 
-    class ConnectFeatures(_baseCheckBox, Settings):
+    class ConnectFeatures(BaseCheckBox, Settings):
         settingskey = "Connected_Features"
         settingslabel = "Connected Features"
         settingsdefault = False
 
-    class MaintainContainer(_baseCheckBox, Settings):
+    class MaintainContainer(BaseCheckBox, Settings):
         settingskey = "FP_Maintain_Container"
         settingslabel = "Maintain Container"
         settingsdefault = False
@@ -136,6 +141,7 @@ class PrettyErrorHandling(QVBoxLayout, Settings):
         All = 2
 
 __all__ = [
+    "GlobalDefaultValues",
     "PrettyErrorHandling",
     "FeatureProcessingSettings"
 ]
