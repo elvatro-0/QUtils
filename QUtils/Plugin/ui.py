@@ -830,7 +830,6 @@ class AsciiWidget(FeedbackWidget):
         self.loadbutton.clicked.connect(self.clickLoad)
         self.cancelButton.clicked.connect(lambda: QTimer.singleShot(0, self._cancel))
         self.feedback.finished.connect(lambda success: QTimer.singleShot(0, lambda: self.newFeedback() if not success else None))
-        sys.excepthook = self.sysexcepthook
         self.running = False
         self.do_autotabupdate = True
 
