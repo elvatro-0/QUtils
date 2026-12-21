@@ -9,13 +9,11 @@ from qgis.core import (
     QgsProcessingFeedback,
     QgsApplication,
     QgsProject,
-    QgsProcessingException,
-    QgsColorScheme
+    QgsProcessingException
 )
 from qgis.PyQt.QtWidgets import(
     QHBoxLayout,
     QProgressBar,
-    QPushButton,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -27,31 +25,23 @@ from qgis.PyQt.QtWidgets import(
     QToolButton,
     QToolTip,
     QMenu,
-    QLabel,
-    QStyle,
-    QCheckBox,
-    QSpacerItem,
-    QSizePolicy
+    QLabel
 )
 from qgis.PyQt.QtCore import(
-    QVariant,
     pyqtSignal,
     Qt,
     QSize,
     QElapsedTimer,
     QPoint,
     QTimer,
-    QEvent,
     QRegularExpression,
     QByteArray,
     QRectF,
     QRect,
-    QThreadPool,
-    QObject,
+    QThreadPool
 )
 from qgis.PyQt.QtGui import(
     QColor,
-    QFontDatabase,
     QPalette,
     QTextDocument,
     QTextCursor,
@@ -63,31 +53,19 @@ from qgis.PyQt.QtGui import(
     QPixmap,
     QPainter,
     QImage,
-    QWheelEvent,
     QTransform,
-    QCloseEvent,
     QFont,
-    QMouseEvent,
     QTextBlockFormat,
-    QTextOption,
-    QFontMetrics,
-    QTextFrame,
-    QTextFrameFormat,
     QTextTableFormat,
-    QTextLength,
-    QTextTable,
-    QInputEvent,
-    QFontInfo,
-    QPen
+    QTextLength
 )
-from qgis.gui import QgsColorBox, QgsColorRampWidget, QgsColorSwatchGrid, QgsColorTextWidget, QgsColorWidget, QgsColorWheel
 from qgis.utils import iface
 from qgis.PyQt import sip
 from qgis.PyQt.QtSvg import QSvgRenderer
 from html import escape
 from typing import Any, Literal, Callable
 from bisect import bisect_left
-import re, sys
+import re
 
 from .Internal.ErrorHandling import PrettyExeceptions, FeedbackHook
 from .Internal.BaseWidgets import(

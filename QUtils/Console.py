@@ -5,6 +5,7 @@ Call createContextAndFeedback()
 
 from qgis.core import QgsProcessingContext, QgsProcessingUtils, QgsMapLayer
 from qgis.gui import QgisInterface
+from qgis.PyQt.QtGui import QFontDatabase
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from pathlib import Path

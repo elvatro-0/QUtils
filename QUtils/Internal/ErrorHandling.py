@@ -8,7 +8,6 @@ from qgis.PyQt.QtCore import QCoreApplication, QTimer, QThread
 from qgis import utils
 from types import TracebackType
 from typing import Callable, TYPE_CHECKING, ParamSpec, TypeVar, overload, NoReturn
-import builtins
 import functools, traceback, sys, os, random, time
 
 from QUtils.Settings import PrettyErrorHandling
@@ -92,7 +91,7 @@ def PrettyExceptionHandler(type, value, tb, msg, pop_error=True):
         if not doPretty(value):
             getQGIS_STACK_DIALOG()(type, value, tb, msg, pop_error)
             return None
-        EXCEPTION_HANDLER_DIALOG[0](type, value, tb, getMsg(True), pop_error, True)
+        EXCEPTION_HANDLER_DIALOG[0](type, value, tb, getMsg(True), pop_error, bool(getattr(value, "prettyexception", None) is not None))
     except Exception:
         getQGIS_STACK_DIALOG()(type, value, tb, msg, pop_error)
 
