@@ -42,6 +42,7 @@ class Settings:
             if _Get(GlobalDefaultValues.settingskey, GlobalDefaultValues.settingsdefault, GlobalDefaultValues.settingstype) and cls not in ignoreGlobalOverides:
                 return cls.settingsdefault
             return _Get(cls.settingskey, cls.settingsdefault, cls.settingstype)
+        if value == cls.setting(): return None
         _Set(cls.settingskey, value)
         cls._sync(value)
 
@@ -71,7 +72,7 @@ class Settings:
     @staticmethod
     def applyStage():
         for cls, value in settingsStaging.items():
-            _Set(cls.settingskey, value)
+            cls.setting(value)
         settingsStaging.clear()
 
     @staticmethod
