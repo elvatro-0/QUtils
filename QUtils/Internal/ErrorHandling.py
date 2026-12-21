@@ -7,7 +7,8 @@ from qgis.core import QgsProcessingException, Qgis, QgsMessageOutput
 from qgis.PyQt.QtCore import QCoreApplication, QTimer, QThread
 from qgis import utils
 from types import TracebackType
-from typing import Callable, TYPE_CHECKING, ParamSpec, TypeVar
+from typing import Callable, TYPE_CHECKING, ParamSpec, TypeVar, overload, NoReturn
+import builtins
 import functools, traceback, sys, os, random, time
 
 from QUtils.Settings import PrettyErrorHandling
@@ -22,6 +23,9 @@ __version__ = 1.1
 #I want error messages to look pretty
 class PrettyExeceptions:
     def __init__(self, func):
+        if isinstance(func, str):
+            raiseException(func)
+            return None
         functools.update_wrapper(self, func)
         self.func = func
 
@@ -41,7 +45,14 @@ class PrettyExeceptions:
 if TYPE_CHECKING:
     _P = ParamSpec("_P")
     _R = TypeVar("_R")
+    @overload
     def PrettyExeceptions(func: Callable[_P, _R]) -> Callable[_P, _R]: ...
+    @overload
+    def PrettyExeceptions(message: str) -> NoReturn: ...
+
+@PrettyExeceptions
+def raiseException(message: str):
+    raise QgsProcessingException(message)
 
 #Non-dialog version
 def prettyMessage(skipfirstframe = False):

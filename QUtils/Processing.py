@@ -1272,12 +1272,11 @@ class FeatureProcessing:
                 self.instance._update()
                 return _return
 
-        @PrettyExeceptions
         def __getattribute__(self, name: str):
             _return = super().__getattribute__(name)
             if callable(_return) and name not in object.__getattribute__(self, "__dict__") and name not in vars(FeatureProcessing.ConnectedFeature) and not name.startswith("__"):
                 if _return.__name__ == "setFields":
-                    raise QgsProcessingException("Cannot setFields on individual connected features. addFields on the container.")
+                    PrettyExeceptions("Cannot setFields on individual connected features. addFields on the container.")
                 return FeatureProcessing.ConnectedFeature._methodCaller(_return, self)
             return _return
     class ConnectedFeature_Buffer(ConnectedFeature):
