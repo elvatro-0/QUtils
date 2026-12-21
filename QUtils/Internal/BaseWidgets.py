@@ -1,0 +1,453 @@
+"""I feel like everything's going in circles..."""
+
+from qgis.PyQt.QtWidgets import (
+    QWidget,
+    QHBoxLayout,
+    QVBoxLayout,
+    QApplication,
+    QTabWidget,
+    QLabel,
+    QPushButton,
+    QToolButton,
+    QLineEdit,
+    QTextEdit
+)
+from qgis.PyQt.QtCore import pyqtSignal, Qt, QSize, QPoint, QTimer, QEvent
+from qgis.PyQt.QtGui import QColor, QPalette, QIcon, QPainter, QPen, QInputEvent, QMouseEvent, QWheelEvent, QCloseEvent, QFontInfo
+from qgis.gui import QgsColorWidget, QgsColorBox, QgsColorRampWidget, QgsColorWheel, QgsColorWidget, QgsColorTextWidget
+from qgis.core import QgsApplication
+from qgis.utils import iface
+from typing import Callable
+import re
+
+
+class PushButton(QPushButton):
+    mouseOver = pyqtSignal(bool)
+    def __init__(self, size: QSize, *args, tooltip = "", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setFixedSize(size)
+        self.setToolTip(tooltip)
+    def enterEvent(self, a0):
+        self.mouseOver.emit(True)
+        return super().enterEvent(a0)
+    def leaveEvent(self, a0):
+        self.mouseOver.emit(False)
+        return super().leaveEvent(a0)
+    
+class ToolButton(QToolButton):
+    def __init__(self, size: QSize, *args, tooltip = "", icon: QIcon = None, autoraise = True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setFixedSize(size)
+        self.setToolTip(tooltip)
+        self.setAutoRaise(autoraise)
+        if icon is not None:
+            self.setIcon(icon)
+
+class Label(QLabel):
+    clicked = pyqtSignal()
+    def __init__(self, text, *args, **kwargs):
+        super().__init__(text, *args, **kwargs)
+        self.pressed = False
+
+    def mousePressEvent(self, ev):
+        self.pressed = True
+        return super().mousePressEvent(ev)
+    def mouseMoveEvent(self, ev):
+        self.pressed = False
+        return super().mouseMoveEvent(ev)
+    def mouseReleaseEvent(self, ev):
+        if self.pressed:
+            self.clicked.emit()
+        self.pressed = False
+        return super().mouseReleaseEvent(ev)
+
+class Border(QWidget):
+    def __init__(self, colour = "#47bbff", width: float = 3, roundness = (10, 10), *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.colour = colour
+        self._width = width
+        self.roundness = roundness
+
+    def paintEvent(self, a0):
+        painter = QPainter(self)
+        pen = QPen(QColor(self.colour), self._width)
+        painter.setPen(pen)
+        h = pen.width() / 2
+        painter.drawRoundedRect(self.rect().adjusted(int(h), int(h), -int(h), -int(h)), self.roundness[0], self.roundness[1])
+
+    def setColour(self, colour: str):
+        self.colour = colour
+        self.repaint()
+    def setWidth(self, width: float):
+        self._width = width
+        self.repaint()
+
+def globalPos(a0: QInputEvent) -> QPoint:
+    if hasattr(a0, "globalPosition"):
+        return a0.globalPosition().toPoint()
+    return a0.globalPos()
+
+class DragableWidget(QWidget):
+    movedPosition = pyqtSignal(QPoint)
+    mousereleased = pyqtSignal()
+    crossedSnapArea = pyqtSignal()
+
+    def __init__(self, *args, snappoint: Callable[[], QPoint] | QPoint = None, snaparea: int = 10, showpreview = True, dragable = True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.snappoint = snappoint
+        self.snaparea = snaparea
+        self.showpreview = showpreview
+        self.dragable = dragable
+        self.dragpos = None
+        self.snappos = None
+        self.movedPosition.connect(self._snap)
+        self.mousereleased.connect(self._mouserelease)
+        self.crossedSnapArea.connect(lambda: (setattr(self, "dopreview", True), setattr(self, "stop_oprange", True)))
+        self.insnap = True
+        self.preview = None
+        self.previewopacity = 0
+        self.dopreview = True
+        self.stop_oprange = False
+        self.previewvisible = False
+
+    def mousePressEvent(self, a0: QMouseEvent):
+        if a0.button() == Qt.MouseButton.LeftButton and self.dragable:
+            self.dragpos = globalPos(a0) - self.frameGeometry().topLeft()
+            self.previewvisible = True
+            if self.preview is not None:
+                self._preview()
+                self.preview.show()
+                self.raise_()
+        return super().mousePressEvent(a0)
+    def mouseMoveEvent(self, a0):
+        if self.dragpos is not None and a0.buttons() & Qt.MouseButton.LeftButton and self.dragable:
+            self.move(globalPos(a0) - self.dragpos)
+            self.movedPosition.emit(self.mapToGlobal(QPoint(0, 0)))
+        return super().mouseMoveEvent(a0)
+    def mouseReleaseEvent(self, a0):
+        self.dragpos = None
+        self.mousereleased.emit()
+        return super().mouseReleaseEvent(a0)
+
+    def _snap(self, point: QPoint):
+        if self.snappoint is None:
+            return None
+        self.snappos = None
+        snappoint = self.snappoint() if callable(self.snappoint) else self.snappoint
+        tl = QPoint(snappoint.x() - self.snaparea - self.width(), snappoint.y() - self.snaparea - self.height())
+        lr = QPoint(snappoint.x() + self.snaparea + self.width(), snappoint.y() + self.snaparea + self.height())
+        if point.x() > tl.x() and point.y() > tl.y() and point.x() < lr.x() and point.y() < lr.y():
+            if not self.insnap:
+                self.crossedSnapArea.emit()
+            self.insnap = True
+            self.snappos = snappoint
+            self.previewvisible = True
+            self._preview()
+            return None
+        if self.insnap:
+            self.crossedSnapArea.emit()
+        self.insnap = False
+        self.previewvisible = False
+        self._preview()
+
+    def _preview(self):
+        if self.snappoint is None or not self.showpreview:
+            return None
+        snappoint = self.snappoint() if callable(self.snappoint) else self.snappoint
+        if self.preview is None:
+            roundness = self.roundness if hasattr(self, "roundness") else (0, 0)
+            self.preview = paintedSimpleInfoWidget(parent=self.parent(), colour="#6b6b6b", roundness=roundness, flags=Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.preview.setFixedSize(self.size())
+        self.preview.move(snappoint)
+        QTimer.singleShot(0, lambda: self._previewShow(self.previewvisible))
+        self.raise_()
+
+    def _previewShow(self, visible):
+        if not self.dopreview:
+            return None
+        self.dopreview = False
+        self.stop_oprange = False
+        maxop = 35
+        slowness = 3000
+        _range = range(self.previewopacity * slowness, maxop * slowness + 1) if visible else range(-self.previewopacity * slowness, 1)
+        if visible:
+            self.preview.setVisible(self.previewvisible)
+        for op in _range:
+            if self.stop_oprange:
+                break
+            opacity = abs(op) // slowness
+            self.preview.setWindowOpacity(opacity / 100)
+            self.previewopacity = opacity
+            QApplication.processEvents()
+        self.stop_oprange = False
+        if not visible:
+            self.preview.setVisible(self.previewvisible)
+
+    def _mouserelease(self):
+        if self.snappos is not None:
+            self.move(self.snappos)
+            self.snappos = None
+        if self.insnap and self.preview is not None:
+            self.preview.hide()
+
+    def closeEvent(self, a0):
+        if self.preview is not None:
+            self.preview.close()
+        return super().closeEvent(a0)
+
+class SimpleInfoWidget(DragableWidget):
+    activeChange = pyqtSignal(bool)
+    mouseOver = pyqtSignal(bool)
+    clickedOn = pyqtSignal()
+    scrollWheel = pyqtSignal(int)
+
+    def __init__(self, parent = None, flags = Qt.WindowType(0), dragable = False, **kwargs):
+        super().__init__(parent, flags, dragable=dragable, **kwargs)
+        if parent:
+            self.resize(parent.size() * 0.6)
+        else: self.resize(iface.mainWindow().size() * 0.6)
+        self.hovered = False
+
+    def changeEvent(self, a0):
+        if a0.type() == QEvent.Type.ActivationChange:
+            self.activeChange.emit(self.isActiveWindow())
+        return super().changeEvent(a0)
+    def enterEvent(self, a0):
+        self.hovered = True
+        self.mouseOver.emit(True)
+        return super().enterEvent(a0)
+    def leaveEvent(self, a0):
+        self.hovered = False
+        self.mouseOver.emit(False)
+        return super().leaveEvent(a0)
+    def mousePressEvent(self, a0):
+        self.clickedOn.emit()
+        return super().mousePressEvent(a0)
+    def wheelEvent(self, a0):
+        if a0.angleDelta().y() > 0:
+            self.scrollWheel.emit(-1)
+        elif a0.angleDelta().y() < 0:
+            self.scrollWheel.emit(1)
+        return super().wheelEvent(a0)
+
+class paintedSimpleInfoWidget(SimpleInfoWidget):
+    def __init__(self, *args, colour: str = None, roundness: tuple[int, int] = (0, 0), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.roundness = roundness
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        colour = self.palette().color(QPalette.ColorRole.Window).name() if colour is None else colour
+        self.colour = QColor(colour)
+        self.setObjectName("PSIW")
+        self.setStyleSheet(f"#PSIW {{ background-color: {colour};}}")
+
+    def setColor(self, colour: QColor):
+        self.colour = colour
+        self.repaint()
+
+    def color(self):
+        return self.colour
+
+    def paintEvent(self, a0):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self.colour)
+        painter.drawRoundedRect(self.rect(), self.roundness[0], self.roundness[1])
+        painter.end()
+
+class BaseColourType(QWidget):
+    colorChanged = pyqtSignal(QColor)
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.colourwidgets: list[QgsColorWidget] = []
+
+    def bindcolours(self, *widgets: QgsColorWidget):
+        for i, widget in enumerate(widgets):
+            for _i, wid in enumerate(widgets):
+                if i == _i: continue
+                widget.colorChanged.connect(wid.setColor)
+            widget.colorChanged.connect(self.colorChanged.emit)
+            self.colourwidgets.append(widget)
+
+    def setColor(self, colour: QColor):
+        for widget in self.colourwidgets:
+            widget.setColor(colour)
+
+    def color(self):
+        for widget in self.colourwidgets:
+            return widget.color()
+
+class ColourRamp(BaseColourType):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.page = QHBoxLayout(self)
+        self.colourbox = QgsColorBox()
+        self.page.addWidget(self.colourbox)
+        self.colourramp = QgsColorRampWidget(component=QgsColorRampWidget.ColorComponent.Value, orientation=QgsColorRampWidget.Orientation.Vertical)
+        self.page.addWidget(self.colourramp)
+
+        self.bindcolours(self.colourbox, self.colourramp)
+
+class ColourWheel(BaseColourType):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.page = QHBoxLayout(self)
+        self.colourwheel = QgsColorWheel()
+        self.page.addWidget(self.colourwheel)
+
+        self.bindcolours(self.colourwheel)
+
+class ColourWidget(paintedSimpleInfoWidget):
+    colorChanged = pyqtSignal(QColor)
+    def __init__(self, *args, colour = None, roundness = (0, 0), **kwargs):
+        super().__init__(*args, colour=colour, roundness=roundness, **kwargs)
+        self.setWindowFlag(Qt.WindowType.Window, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        screen = QApplication.primaryScreen().size()
+        self.setMinimumSize(int(screen.width() * 0.2), int(screen.height() * 0.25))
+        self.resize(self.minimumSize())
+
+        self.tabs = QTabWidget()
+        self.colourramp = ColourRamp()
+        self.colourwheel = ColourWheel()
+        self.addTab(self.colourramp, QgsApplication.getThemeIcon("/mIconColorBox.svg"))
+        self.addTab(self.colourwheel, QgsApplication.getThemeIcon("/mIconColorWheel.svg"))
+
+        self.bottomlayout_upper = QHBoxLayout()
+        self.colourlabel = QLabel("<b>Current Colour</b>")
+        self.bottomlayout_upper.addWidget(self.colourlabel, 1)
+
+        self.bottom = paintedSimpleInfoWidget(colour=iface.mainWindow().palette().color(QPalette.ColorRole.Base).name(), roundness=(5, 5))
+        self.bottomlayout_lower = QHBoxLayout(self.bottom)
+        coloursize = QSize(int(self.minimumWidth() * 0.075), int(self.minimumHeight() * 0.07))
+        self.staged_colour = paintedSimpleInfoWidget(colour="#ff0000", roundness=(5, 5))
+        self.staged_colour.setMinimumSize(coloursize)
+        self.current_colour = paintedSimpleInfoWidget(colour="#ff0000", roundness=(5, 5))
+        self.current_colour.setMinimumSize(coloursize)
+        self.colourtext = QgsColorTextWidget()
+        self.colourtext.setAllowOpacity(False)
+        self.colourtext.setMinimumWidth(int(self.minimumWidth() * 0.18))
+        self.colourramp.bindcolours(self.colourtext)
+        self.bottomlayout_lower.addWidget(self.current_colour, Qt.AlignmentFlag.AlignLeft)
+        self.bottomlayout_lower.addWidget(self.staged_colour, Qt.AlignmentFlag.AlignLeft)
+        self.bottomlayout_lower.addWidget(self.colourtext, 1)
+
+        buttonsize = QSize(int(self.minimumWidth() * 0.13), int(self.minimumHeight() * 0.08))
+        self.applybutton = PushButton(buttonsize, "Apply")
+        self.cancelbutton = PushButton(buttonsize, "Cancel")
+        self.bottomlayout_lower.addStretch(1)
+        self.bottomlayout_lower.addWidget(self.applybutton)
+        self.bottomlayout_lower.addWidget(self.cancelbutton)
+
+        self.applybutton.clicked.connect(self.applyColour)
+        self.cancelbutton.clicked.connect(self.cancelColour)
+
+        self.page = QVBoxLayout(self)
+        self.page.addWidget(self.tabs)
+        self.page.addLayout(self.bottomlayout_upper)
+        self.page.addWidget(self.bottom)
+
+    def addTab(self, tab: BaseColourType, icon: QIcon, label = ""):
+        self.tabs.addTab(tab, icon, label)
+        tab.colorChanged.connect(self.setColor)
+
+    def setColor(self, colour: QColor):
+        for tab_i in range(self.tabs.count()):
+            tab = self.tabs.widget(tab_i)
+            if isinstance(tab, (BaseColourType, QgsColorWidget)):
+                tab.setColor(colour)
+        self.staged_colour.setColor(colour)
+        self.colourtext.setColor(colour)
+
+    def applyColour(self):
+        if self.color().name() == self.current_colour.color().name():
+            return None
+        self.colorChanged.emit(self.color())
+        self.current_colour.setColor(self.color())
+
+    def cancelColour(self):
+        self.setColor(self.current_colour.color())
+
+    def color(self):
+        return self.staged_colour.color()
+
+class SimpleLineEdit(QLineEdit):
+    activeChange = pyqtSignal(bool)
+    clickedOn = pyqtSignal()
+    scrollWheel = pyqtSignal(bool)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+    def changeEvent(self, a0):
+        if a0.type() == QEvent.Type.ActivationChange:
+            self.activeChange.emit(self.isActiveWindow())
+        return super().changeEvent(a0)
+    def mousePressEvent(self, a0):
+        if a0.button() == Qt.MouseButton.LeftButton:
+            self.clickedOn.emit()
+        return super().mousePressEvent(a0)
+    def wheelEvent(self, a0):
+        if a0.angleDelta().y() > 0:
+            self.scrollWheel.emit(True)
+        elif a0.angleDelta().y() < 0:
+            self.scrollWheel.emit(False)
+        return super().wheelEvent(a0)
+
+class SimpleTextEdit(QTextEdit):
+    scrollWheel = pyqtSignal(bool)
+    scrollEvent = pyqtSignal(QWheelEvent)
+    resizeWidget = pyqtSignal()
+    closeWidget = pyqtSignal(QCloseEvent)
+    anyEvent = pyqtSignal()
+    clicked = pyqtSignal()
+    appendedText = pyqtSignal(str)
+    zoom = pyqtSignal(int)
+
+    def __init__(self, *args, passive = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.passive = passive
+
+    def zoomTo(self, value):
+        style = re.sub(r"QTextEdit\s*\{\s*font-size:[^}]*\}", "", self.styleSheet())
+        self.setStyleSheet(style + f"QTextEdit {{ font-size: {value}pt; }}")
+
+    def zoomValue(self):
+        return QFontInfo(self.font()).pointSizeF()
+
+    def wheelEvent(self, e):
+        if self.underMouse():
+            self.scrollEvent.emit(e)
+            if e.angleDelta().y() > 0:
+                self.scrollWheel.emit(True)
+                if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                    self.zoomTo(self.zoomValue() + 1)
+                    self.zoom.emit(1)
+            elif e.angleDelta().y() < 0:
+                self.scrollWheel.emit(False)
+                if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                    if self.zoomValue() > 1:
+                        self.zoomTo(self.zoomValue() - 1)
+                    self.zoom.emit(-1)
+        if self.passive:
+            e.accept()
+            return
+        super().wheelEvent(e)
+    def resizeEvent(self, a0):
+        self.resizeWidget.emit()
+        return super().resizeEvent(a0)
+    def closeEvent(self, a0):
+        self.closeWidget.emit(a0)
+        return super().closeEvent(a0)
+    def event(self, e):
+        self.anyEvent.emit()
+        return super().event(e)
+    def mousePressEvent(self, e):
+        self.clicked.emit()
+        return super().mousePressEvent(e)
+
+    def append(self, text):
+        super().append(text)
+        self.appendedText.emit(text)

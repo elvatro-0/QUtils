@@ -4,8 +4,10 @@ from qgis.core import QgsSettings
 from qgis.PyQt import sip
 from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout, QCheckBox
 from qgis.PyQt.QtGui import QPalette, QColor
-from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal
+from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal, QTimer
 from typing import Any, Callable
+
+from QUtils.Internal.BaseWidgets import ColourWidget
 
 def _Set(setting: str, value):
     QgsSettings().setValue(f"QUtils/Settings/{setting}", value)
@@ -32,7 +34,9 @@ class Settings:
     settingstype: type[Any]
     settingChanged: pyqtBoundSignal
     settingStaged: pyqtBoundSignal
+    settingsCanceled: pyqtBoundSignal | None = None
     settingssection: str | type | None = None
+    CancelHook: Callable[[], None] | None = None
     settingsisUI = True
     instance = None
 
@@ -80,6 +84,8 @@ class Settings:
         clss = list(settingsStaging.keys())
         for cls in clss:
             cls._sync(cls.setting())
+            if cls.instanceValid() and cls.CancelHook is not None:
+                cls.instance.CancelHook()
         settingsStaging.clear()
 
     @staticmethod
@@ -190,6 +196,32 @@ class PrettyErrorHandling(QVBoxLayout, Settings):
         Boring = 0
         Selective = 1
         All = 2
+
+class ColourPickerBase(ColourWidget):
+    settingstype = str
+    settingChanged = pyqtSignal(str)
+    settingStaged = pyqtSignal(str)
+    colourChanged_str = pyqtSignal(str)
+    settingsCanceled = pyqtSignal()
+    def __init__(self):
+        super().__init__()
+        self.colorChanged.connect(lambda qcolor: self.colourChanged_str.emit(qcolor.name()))
+        self.bind(self._setColor, self.colourChanged_str)
+        QTimer.singleShot(100, lambda: self.setFixedHeight(self.height()))
+        self.settingsCanceled.connect(self.cancelColour)
+
+    def _setColor(self, colourstring: str):
+        colour = QColor(colourstring)
+        self.colourramp.colorChanged.emit(colour)
+        self.applyColour()
+
+    def cancelHook(self):
+        self.setColor(QColor(self.setting()))
+        self.applyColour()
+
+    CancelHook = cancelHook
+
+
 
 __all__ = [
     "GlobalDefaultValues",

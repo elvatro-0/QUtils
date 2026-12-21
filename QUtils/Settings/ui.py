@@ -4,10 +4,10 @@ from qgis.core import QgsApplication
 from qgis.utils import iface
 from qgis.gui import QgisInterface, QgsCollapsibleGroupBox
 from qgis.PyQt import sip
-from qgis.PyQt.QtCore import Qt, QSize
+from qgis.PyQt.QtCore import Qt, QSize, QTimer
 from qgis.PyQt.QtWidgets import QWidget, QFormLayout, QAction, QApplication, QLayout, QVBoxLayout, QLabel, QHBoxLayout
 from qgis.PyQt.QtGui import QPalette
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from PyQt5.QtWidgets import QAction
     class iface(QgisInterface):
@@ -23,7 +23,6 @@ class SettingsWidget(QWidget):
         super().__init__(iface.mainWindow(), Qt.WindowType.Window)
         screen = QApplication.primaryScreen().size()
         self.setMinimumSize(int(screen.width() * 0.3), int(screen.height() * 0.3))
-        self.resize(iface.mainWindow().size() * 0.3)
         self.move(iface.mainWindow().x() + int(self.width() // 2), iface.mainWindow().y() + int(self.height() // 2))
         self.setWindowTitle("QUtils Settings")
         self.setWindowIcon(QUtilsIcon)
@@ -31,7 +30,9 @@ class SettingsWidget(QWidget):
         self.box = QFormLayout()
         self.box.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         self.registeredsettings: dict[str, Settings] = {}
-        self.registeredsettings_sections = {}
+        self.registeredsettings_sections: dict[str | type, QgsCollapsibleGroupBox] = {}
+        buttonsize = QSize(int(self.minimumWidth() * 0.1), int(self.minimumHeight() * 0.07))
+        self.cancelbutton = PushButton(buttonsize, "Cancel", tooltip="Ctrl+Click to Cancel without closing")
         for widget in widgets:
             if not widget.settingsisUI:
                 continue
@@ -46,6 +47,8 @@ class SettingsWidget(QWidget):
                 self.registeredsettings_sections[sectionname] = collapsebox
                 for setting in collapsebox._layout.settings:
                     self.registeredsettings[setting.settingskey] = setting
+                    if setting.settingsCanceled is not None:
+                        self.cancelbutton.clicked.connect(setting.settingsCanceled.emit)
                     setting.settingStaged.connect(self.starTitle)
                 self.box.addRow(collapsebox)
                 continue
@@ -53,13 +56,15 @@ class SettingsWidget(QWidget):
             widget.settingStaged.connect(self.starTitle)
             rowargs = (f"<b>{widget.settingslabel}</b>", widget)
             self.registeredsettings[widget.settingskey] = widget
+            if widget.settingsCanceled is not None:
+                self.cancelbutton.clicked.connect(widget.settingsCanceled.emit)
             if widget.settingssection is not None:
                 if section in self.registeredsettings_sections.keys():
                     collapsebox = self.registeredsettings_sections[section]
                     collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", widget)
                     continue
                 collapsebox = QgsCollapsibleGroupBox(section)
-                collapsebox.setCollapsed(False)
+                collapsebox.setCollapsed(True)
                 collapsebox._layout = QFormLayout(collapsebox)
                 collapsebox._layout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
                 collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", widget)
@@ -71,8 +76,6 @@ class SettingsWidget(QWidget):
         self.bottomlayout = QHBoxLayout(self.bottom)
         self.bottomlayout.setAlignment(Qt.AlignmentFlag.AlignBottom)
         careful = QLabel('<div style="font-size: 10pt;"><b>Stuff Can Break! ~&gt;.&lt;~</b></div>')
-        buttonsize = QSize(int(self.minimumWidth() * 0.1), int(self.minimumHeight() * 0.07))
-        self.cancelbutton = PushButton(buttonsize, "Cancel", tooltip="Ctrl+Click to Cancel without closing")
         self.okbutton = PushButton(buttonsize, "Ok")
         self.applybutton = PushButton(buttonsize, "Apply")
         self.defaultsbutton = PushButton(buttonsize, "Reset", tooltip="Reset all settings to their default value")
@@ -83,13 +86,15 @@ class SettingsWidget(QWidget):
         self.bottomlayout.addWidget(self.applybutton)
         self.bottomlayout.addWidget(self.defaultsbutton)
 
-        self.cancelbutton.clicked.connect(lambda: self.close() if not QApplication.keyboardModifiers() == Qt.KeyboardModifier.ControlModifier else Settings.cancelStage())
+        self.cancelbutton.clicked.connect(lambda close: self.close() if not QApplication.keyboardModifiers() == Qt.KeyboardModifier.ControlModifier and close is not False else Settings.cancelStage())
         self.applybutton.clicked.connect(lambda: self.applySettings())
         self.okbutton.clicked.connect(lambda: self.applySettings(True))
         self.defaultsbutton.clicked.connect(self.resetSettings)
 
         self.page.addLayout(self.box)
         self.page.addWidget(self.bottom, alignment=Qt.AlignmentFlag.AlignBottom)
+
+        QTimer.singleShot(0, lambda: self.setMinimumSize(self.size()))
 
     def applySettings(self, close = False):
         Settings.applyStage()
@@ -109,7 +114,7 @@ class SettingsWidget(QWidget):
             setting._sync(setting.settingsdefault)
 
     def closeEvent(self, a0):
-        Settings.cancelStage()
+        self.cancelbutton.clicked.emit(False)
         self.setWindowTitle(self.windowTitle().removeprefix("● "))
         return super().closeEvent(a0)
 
