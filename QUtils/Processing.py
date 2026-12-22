@@ -1179,13 +1179,17 @@ class FeatureProcessing:
         self.context.temporaryLayerStore().removeMapLayer(self.featurestore.id())
 
     def updatemNextFeatureId(self):
-        store = self.featurestore.clone()
+        store: QgsVectorLayer = self.featurestore.clone()
         store.startEditing()
         store.dataProvider().addFeature(QgsFeature())
         store.commitChanges()
         mNextFeatureId[self.featurestore.id()] = max(store.allFeatureIds())
-        self.context.temporaryLayerStore().removeMapLayer(store.id())
-        store.deleteLater()
+        store.startEditing()
+        store.dataProvider().deleteFeatures([mNextFeatureId[self.featurestore.id()]])
+        store.commitChanges()
+        if store.providerType() == "memory":
+            self.context.temporaryLayerStore().removeMapLayer(store.id())
+            store.deleteLater()
 
     #-------------------------------------------------------#
     #>>>>>>>>>  Feature List to Vector Conversion  <<<<<<<<<#
