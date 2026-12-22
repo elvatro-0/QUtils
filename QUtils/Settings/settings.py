@@ -5,7 +5,9 @@ from qgis.PyQt import sip
 from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout, QCheckBox, QRadioButton, QButtonGroup
 from qgis.PyQt.QtGui import QPalette, QColor
 from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal, QTimer, QSize
-from typing import Any, Callable, overload, Protocol
+from typing import Any, Callable, overload, Protocol, Final
+from enum import Enum
+from dataclasses import dataclass
 
 from QUtils.Internal.BaseWidgets import ColourWidget, PushButton
 
@@ -309,7 +311,38 @@ class ColourSettings(QVBoxLayout):
         settingsdefault = "#1d1d1d"
         buttontooltip = "Feedback Widgets Progress Bar Text Colour"
 
+@dataclass(frozen=True)
+class FromSettings[S]:
+    setting: type[SettingsType[S]]
+    def __call__(self) -> S:
+        return self.setting.setting()
+
+    def __repr__(self):
+        return f"FROM_SETTINGS_~⪖◞⪕~[{self.setting.__name__}]"
+
+    def __bool__(self):
+        raise TypeError(f"{self!r} wasn't resolved")
+
+class SettingsFlag(Enum):
+    FROM_SETTINGS = "QUTILS_SETTINGS_~⪖◞⪕~"
+    def __repr__(self):
+        return self.name
+
+    def __getitem__[S](self, setting: type[SettingsType[S]]) -> FromSettings[S]:
+        return FromSettings(setting)
+
+    @overload
+    def __ror__[S](self, other: FromSettings[S]) -> S: ...
+    @overload
+    def __ror__[O](self, other: O) -> O: ...
+    def __ror__(self, other):
+        return other() if isinstance(other, FromSettings) else other 
+    
+FROM_SETTINGS: Final = SettingsFlag.FROM_SETTINGS
+
+
 __all__ = [
+    "FROM_SETTINGS",
     "GlobalDefaultValues",
     "PrettyErrorHandling",
     "FeatureProcessingSettings",
