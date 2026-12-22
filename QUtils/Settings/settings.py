@@ -5,7 +5,7 @@ from qgis.PyQt import sip
 from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout, QCheckBox, QRadioButton, QButtonGroup
 from qgis.PyQt.QtGui import QPalette, QColor
 from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal, QTimer, QSize
-from typing import Any, Callable
+from typing import Any, Callable, overload, Protocol
 
 from QUtils.Internal.BaseWidgets import ColourWidget, PushButton
 
@@ -29,6 +29,9 @@ def IgnoreGlobalOverides(cls):
     ignoreGlobalOverides.append(cls)
     return cls
 
+class SettingsType[S](Protocol):
+    settingstype: type[S]
+
 class Settings:
     settingskey: str
     settingslabel: str
@@ -41,6 +44,13 @@ class Settings:
     CancelHook: Callable[[], None] | None = None
     settingsisUI = True
     instance = None
+
+    @overload
+    @classmethod
+    def setting[S](cls: type[SettingsType[S]]) -> S: ...
+    @overload
+    @classmethod
+    def setting[S](cls: type[SettingsType[S]], value: S) -> None: ...
 
     @classmethod
     def setting(cls, value = None):
