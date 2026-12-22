@@ -13,13 +13,15 @@ from qgis.PyQt.QtWidgets import (
     QTextEdit
 )
 from qgis.PyQt.QtCore import pyqtSignal, Qt, QSize, QPoint, QTimer, QEvent, QRect, QRectF, QSizeF
-from qgis.PyQt.QtGui import QColor, QPalette, QIcon, QPainter, QPen, QInputEvent, QMouseEvent, QWheelEvent, QCloseEvent, QFontInfo, QPixmap, QPainterPath
+from qgis.PyQt.QtGui import QColor, QPalette, QIcon, QPainter, QPen, QInputEvent, QMouseEvent, QWheelEvent, QCloseEvent, QFontInfo, QPixmap, QPainterPath, QCursor, QScreen
 from qgis.PyQt.QtWidgets import QGraphicsDropShadowEffect, QStyleOptionTabWidgetFrame, QStyle, QStylePainter
 from qgis.gui import QgsColorWidget, QgsColorBox, QgsColorRampWidget, QgsColorWheel, QgsColorWidget, QgsColorTextWidget
 from qgis.core import QgsApplication
 from qgis.utils import iface
 from typing import Callable
 import re
+
+import QUtils
 
 
 class PushButton(QPushButton):
@@ -351,6 +353,110 @@ class ColourWheel(BaseColourType):
 
         self.bindcolours(self.colourwheel)
 
+class ColourBox(paintedSimpleInfoWidget):
+    colorChanged = pyqtSignal(QColor)
+
+    def setColor(self, colour):
+        if colour.name() == self.color().name():
+            return None
+        super().setColor(colour)
+
+    def applyColor(self):
+        self.colorChanged.emit(self.color())
+
+class ColourSamplerOverlay(QWidget):
+    hovered = pyqtSignal(QColor)
+    apply = pyqtSignal()
+    cancel = pyqtSignal()
+
+    def __init__(self, screen: QScreen, colourbox: ColourBox):
+        super().__init__(flags=Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
+        self.image = screen.grabWindow(0).toImage()
+        self.setGeometry(screen.geometry())
+        self.setCursor(Qt.CursorShape.CrossCursor)
+        self.setMouseTracking(True)
+        self.colourbox = colourbox
+
+    def paintEvent(self, a0):
+        painter = QPainter(self)
+        painter.drawImage(self.rect(), self.image)
+        offset = self.mapFromGlobal(self.colourbox.mapToGlobal(QPoint(0, 0)))
+        self.colourbox.render(painter, offset, flags=QWidget.RenderFlag.DrawChildren)
+
+    def sample(self, pos: QPoint):
+        ratio = self.image.devicePixelRatio()
+        x = min(max(int(pos.x() * ratio), 0), self.image.width() - 1)
+        y = min(max(int(pos.y() * ratio), 0), self.image.height() - 1)
+        self.hovered.emit(self.image.pixelColor(x, y))
+
+    def mousePressEvent(self, a0):
+        if a0.button() == Qt.MouseButton.RightButton:
+            self.cancel.emit()
+
+    def mouseMoveEvent(self, a0):
+        self.sample(self.mapFromGlobal(globalPos(a0)))
+
+    def mouseReleaseEvent(self, a0):
+        if a0.button() != Qt.MouseButton.LeftButton:
+            return None
+        self.sample(self.mapFromGlobal(globalPos(a0)))
+        self.apply.emit()
+
+    def keyPressEvent(self, a0):
+        if a0.key() == Qt.Key.Key_Space:
+            self.apply.emit()
+        elif a0.key() == Qt.Key.Key_Escape:
+            self.cancel.emit()
+
+class ColourEyeDropper(BaseColourType):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.page = QVBoxLayout(self)
+        self.colourbox = ColourBox(colour="#ff0000", roundness=(6, 6))
+        parent = self.parent() if self.parent() else self
+        self.button = QPushButton()
+        self.button.setLayoutDirection(Qt.LayoutDirection.LayoutDirectionAuto)
+        self.button.setText("Sample Colour")
+        self.button.setFixedHeight(int(parent.height() * 0.05))
+        self.page.addWidget(self.button)
+        self.page.addWidget(self.colourbox)
+
+        self.bindcolours(self.colourbox)
+
+        self.savecolour = self.colourbox.color()
+        self.button.clicked.connect(self.startSampling)
+        self.overlays = []
+
+    def startSampling(self):
+        self.savecolour = self.colourbox.color()
+        self.overlays = [ColourSamplerOverlay(screen, self.colourbox) for screen in QApplication.screens()]
+        for overlay in self.overlays:
+            overlay.hovered.connect(self.previewSample)
+            overlay.apply.connect(self.applySample)
+            overlay.cancel.connect(self.cancelSample)
+            overlay.showFullScreen()
+        self.overlays[0].activateWindow()
+
+    def previewSample(self, colour: QColor):
+        self.colourbox.setColor(colour)
+        for overlay in self.overlays:
+            overlay.update()
+
+    def applySample(self):
+        self.colourbox.applyColor()
+        self.endSampling()
+
+    def cancelSample(self):
+        self.colourbox.setColor(self.savecolour)
+        self.endSampling()
+
+    def endSampling(self):
+        self.savecolour = self.colourbox.color()
+        for overlay in self.overlays:
+            overlay.close()
+            overlay.deleteLater()
+        self.overlays = []
+
 class ColourWidget(paintedSimpleInfoWidget):
     colorChanged = pyqtSignal(QColor)
     def __init__(self, *args, colour = None, roundness = (0, 0), **kwargs):
@@ -362,8 +468,10 @@ class ColourWidget(paintedSimpleInfoWidget):
         self.tabs = paintedTabWidget(roundness=(5, 5))
         self.colourramp = ColourRamp()
         self.colourwheel = ColourWheel()
+        self.coloreyedropper = ColourEyeDropper()
         self.addTab(self.colourramp, QgsApplication.getThemeIcon("/mIconColorBox.svg"))
         self.addTab(self.colourwheel, QgsApplication.getThemeIcon("/mIconColorWheel.svg"))
+        self.addTab(self.coloreyedropper, QgsApplication.getThemeIcon("/mIconColorPicker.svg"))
 
         self.bottomlayout_upper = QHBoxLayout()
         self.colourlabel = QLabel("<b>Current Colour</b>")
@@ -382,8 +490,8 @@ class ColourWidget(paintedSimpleInfoWidget):
         self.colourtext.setAllowOpacity(False)
         self.colourtext.setMinimumWidth(int(self.minimumWidth() * 0.18))
         self.colourramp.bindcolours(self.colourtext)
-        self.bottomlayout_lower.addWidget(self.current_colour, Qt.AlignmentFlag.AlignLeft)
-        self.bottomlayout_lower.addWidget(self.staged_colour, Qt.AlignmentFlag.AlignLeft)
+        self.bottomlayout_lower.addWidget(self.current_colour, 1)
+        self.bottomlayout_lower.addWidget(self.staged_colour, 1)
         self.bottomlayout_lower.addWidget(self.colourtext, 1)
 
         buttonsize = QSize(int(self.minimumWidth() * 0.13), int(self.minimumHeight() * 0.08))
@@ -408,8 +516,7 @@ class ColourWidget(paintedSimpleInfoWidget):
     def setColor(self, colour: QColor):
         for tab_i in range(self.tabs.count()):
             tab = self.tabs.widget(tab_i)
-            if isinstance(tab, (BaseColourType, QgsColorWidget)):
-                tab.setColor(colour)
+            tab.setColor(colour)
         self.staged_colour.setColor(colour)
         self.colourtext.setColor(colour)
 
