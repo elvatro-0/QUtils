@@ -535,6 +535,23 @@ class VectorProcessing(BaseLayerProcesser):
 
         return self
 
+    def moveFields(self, positions: list[tuple[int, int]]):
+        features = self.Features(maintaincontainer=False)
+        features.setConnectFeatures(False)
+        features.setFeatureIdReturn(True)
+
+        self.dataProvider().deleteAttributes(pos[0] for pos in positions)
+        self.updateFields()
+        for feature in self.getFeatures():
+            attrs: list = features[feature.id()].attributes()
+            attrs.pop(0) #FeatureProcessings _fid_ field
+            for from_, to in positions:
+                attr = attrs.pop(from_)
+                attrs.insert(to, attr)
+            self.changeAttributeValuesV2(feature.id(), attrs)
+
+        return self
+
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>    Native Processes    <<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
@@ -779,14 +796,12 @@ class VectorProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>  Vector to Feature Conversion  <<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def Features(self, request: QgsFeatureRequest | str | list[int] = NO_REQUEST, maintaincontainer: bool = None):
+    def Features(self, request: QgsFeatureRequest | str | list[int] = NO_REQUEST, maintaincontainer: bool = FROM_SETTINGS[FeatureProcessingSettings.MaintainContainer]):
         """
         :param maintaincontainer: dictates if this layer should be the container FeatureProcessing iterates over (if True),
         or if the features should be iterated over separately in a new container (if False)\n
-            If None, defaults to settings default.
         """
-        if maintaincontainer is None:
-            maintaincontainer = FeatureProcessingSettings.MaintainContainer.setting()
+        maintaincontainer = maintaincontainer | FROM_SETTINGS
         if maintaincontainer:
             return FeatureProcessing(self, self.context, self.feedback, request=request)
         return FeatureProcessing(self.getFeatures(), self.context, self.feedback, request=request)
@@ -872,8 +887,11 @@ class FeatureProcessing:
             self.feedback: QgsProcessingFeedback = feedback_geometry
             if isinstance(features_context, (QgsVectorLayer, VectorProcessing, BaseLayerProcesser, FlexibleMapLayer)) and not isinstance(features_context, FeatureProcessing):
                 if isinstance(features_context.dataProvider(), QgsVectorDataProvider):
-                    features_context.startEditing()
                     features_context = VectorProcessing(features_context.id(), self.context, self.feedback)
+                    features_context.startEditing()
+                    if "_fid_" in features_context.fields().names():
+                        features_context.dataProvider().deleteAttributes([features_context.fields().indexFromName("_fid_")])
+                        features_context.updateFields()
                     features_context.addFields(NewFields(("_fid_", FieldType.int64)), [0])
                     fieldid = features_context.fields().lookupField("_fid_")
                     for fid in features_context.allFeatureIds():
@@ -888,14 +906,28 @@ class FeatureProcessing:
                 self.cursor = self.featurestore.getFeatures(request)
             else:
                 _qgsfeaturestor = QgsFeatureStore()
+                i = None
                 if hasattr(features_context, "__next__"):   # wish there was an easier way to test between iterator and iterable ~⪖ ˰⪕~
                     feature = next(features_context, None)
                     if feature != None:
-                        _qgsfeaturestor.setFields(feature.fields())
+                        fields = feature.fields()
+                        if "_fid_" in fields.names():
+                            i = fields.indexFromName("_fid_")
+                            fields.remove(i)
+                            feature.deleteAttribute(i)
+                        _qgsfeaturestor.setFields(fields)
                         _qgsfeaturestor.addFeature(feature)
                 else:
-                    _qgsfeaturestor.setFields(next(iter(features_context), QgsFeature()).fields())
-                _qgsfeaturestor.addFeatures(features_context)
+                    fields = next(iter(features_context), QgsFeature()).fields()
+                    if "_fid_" in fields.name():
+                        i = fields.indexFromName("_fid_")
+                        fields.remove(i)
+                    _qgsfeaturestor.setFields(fields)
+                def removeField(features: Iterable[QgsFeature], field: int):
+                    for feature in features:
+                        feature.deleteAttribute(field)
+                        yield feature
+                _qgsfeaturestor.addFeatures(features_context if i is None else removeField(features_context, i))
                 if geometry is None:
                     geometry = _qgsfeaturestor.features()[0].geometry().wkbType() if _qgsfeaturestor.features() else "MultiPolygon"
                 featurestore = VectorProcessing(NewVectorLayer(geometry, self.context, "_FEATUREPROCESSING_ITERATOR_CONTAINER_", "index=yes").id(), self.context, self.feedback)
