@@ -23,10 +23,12 @@ import re
 
 class PushButton(QPushButton):
     mouseOver = pyqtSignal(bool)
+    clickedBool = pyqtSignal(bool)
     def __init__(self, size: QSize, *args, tooltip = "", **kwargs):
         super().__init__(*args, **kwargs)
         self.setFixedSize(size)
         self.setToolTip(tooltip)
+        self.clicked.connect(lambda: self.clickedBool.emit(True))
     def enterEvent(self, a0):
         self.mouseOver.emit(True)
         return super().enterEvent(a0)
@@ -322,8 +324,10 @@ class ColourWidget(paintedSimpleInfoWidget):
         coloursize = QSize(int(self.minimumWidth() * 0.075), int(self.minimumHeight() * 0.07))
         self.staged_colour = paintedSimpleInfoWidget(colour="#ff0000", roundness=(5, 5))
         self.staged_colour.setMinimumSize(coloursize)
+        self.staged_colour.setToolTip("Pending Colour")
         self.current_colour = paintedSimpleInfoWidget(colour="#ff0000", roundness=(5, 5))
         self.current_colour.setMinimumSize(coloursize)
+        self.current_colour.setToolTip("Current Colour")
         self.colourtext = QgsColorTextWidget()
         self.colourtext.setAllowOpacity(False)
         self.colourtext.setMinimumWidth(int(self.minimumWidth() * 0.18))

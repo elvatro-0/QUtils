@@ -77,7 +77,7 @@ class Settings:
 
     @staticmethod
     def applyStage():
-        for cls, value in settingsStaging.items():
+        for cls, value in list(settingsStaging.items()):
             cls.setting(value)
         settingsStaging.clear()
 
@@ -85,7 +85,7 @@ class Settings:
     def cancelStage():
         clss = list(settingsStaging.keys())
         for cls in clss:
-            cls._sync(cls.setting())
+            cls.stage(cls.setting())
             if cls.instanceValid() and cls.CancelHook is not None:
                 cls.instance.CancelHook()
         settingsStaging.clear()
@@ -259,7 +259,7 @@ class ColourSettings(QVBoxLayout):
             setting.tabs.currentChanged.connect(self.updateTabs)
 
         self.buttons.idClicked.connect(self.setButton)
-        currentid: int = self.ShownSetting.setting()
+        currentid: int = max(0, min(self.ShownSetting.setting(), len(self.settings) - 1))
         self.buttons.button(currentid).setChecked(True)
         self.settings[currentid].show()
 

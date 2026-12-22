@@ -31,53 +31,49 @@ class SettingsWidget(QWidget):
         self.box.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         self.registeredsettings: dict[str, Settings] = {}
         self.registeredsettings_sections: dict[str | type, QgsCollapsibleGroupBox] = {}
-        buttonsize = QSize(int(self.minimumWidth() * 0.1), int(self.minimumHeight() * 0.07))
-        self.cancelbutton = PushButton(buttonsize, "Cancel", tooltip="Ctrl+Click to Cancel without closing")
-        for widget in widgets:
-            if not widget.settingsisUI:
-                continue
+
+        def connect(setting: Settings):
+            if setting.settingsCanceled is not None:
+                self.cancelbutton.clickedBool.connect(setting.settingsCanceled.emit)
+            setting.settingStaged.connect(self.starTitle)
+
+        def newSection(widget: type[Settings]):
             section = widget.settingssection
+            sectionname = getattr(section, "sectionname", section)
+            if sectionname in self.registeredsettings_sections.keys():
+                if isinstance(section, str):
+                    setting = self.registeredsettings[widget.settingskey]
+                    collapsebox = self.registeredsettings_sections[sectionname]
+                    collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", setting)
+                return None
+            
+            collapsebox = QgsCollapsibleGroupBox(sectionname)
+            self.registeredsettings_sections[sectionname] = collapsebox
+            collapsebox.setCollapsed(getattr(section, "setcollapsed", True))
+
             if isinstance(section, type) and issubclass(section, QLayout):
-                sectionname = section.sectionname
-                if sectionname in self.registeredsettings_sections.keys():
-                    continue
-                collapsebox = QgsCollapsibleGroupBox(sectionname)
-                collapsebox.setCollapsed(section.setcollapsed)
                 collapsebox._layout = section(collapsebox)
-                if collapsebox._layout.collapsehook is not None:
-                    collapsebox.collapsedStateChanged.connect(collapsebox._layout.collapsehook)
-                self.registeredsettings_sections[sectionname] = collapsebox
                 for setting in collapsebox._layout.settings:
                     self.registeredsettings[setting.settingskey] = setting
-                    if setting.settingsCanceled is not None:
-                        self.cancelbutton.clicked.connect(setting.settingsCanceled.emit)
-                    setting.settingStaged.connect(self.starTitle)
-                self.box.addRow(collapsebox)
-                continue
-            widget = widget()
-            widget.settingStaged.connect(self.starTitle)
-            rowargs = (f"<b>{widget.settingslabel}</b>", widget)
-            self.registeredsettings[widget.settingskey] = widget
-            if widget.settingsCanceled is not None:
-                self.cancelbutton.clicked.connect(widget.settingsCanceled.emit)
-            if widget.settingssection is not None:
-                if section in self.registeredsettings_sections.keys():
-                    collapsebox = self.registeredsettings_sections[section]
-                    collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", widget)
-                    continue
-                collapsebox = QgsCollapsibleGroupBox(section)
-                collapsebox.setCollapsed(True)
+                    connect(setting)
+            else:
                 collapsebox._layout = QFormLayout(collapsebox)
                 collapsebox._layout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
-                collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", widget)
-                self.registeredsettings_sections[section] = collapsebox
-                rowargs = (collapsebox,)
-            self.box.addRow(*rowargs)
+                setting = self.registeredsettings[widget.settingskey]
+                collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", setting)
+
+            collapsehook = getattr(collapsebox._layout, "collapsehook", None)
+            if collapsehook is not None:
+                collapsebox.collapsedStateChanged.connect(collapsehook)
+            
+            return collapsebox
 
         self.bottom = paintedSimpleInfoWidget(self, colour=self.palette().color(QPalette.ColorRole.Button).name(), roundness=(6, 6))
         self.bottomlayout = QHBoxLayout(self.bottom)
         self.bottomlayout.setAlignment(Qt.AlignmentFlag.AlignBottom)
         careful = QLabel('<div style="font-size: 10pt;"><b>Stuff Can Break! ~&gt;.&lt;~</b></div>')
+        buttonsize = QSize(int(self.minimumWidth() * 0.1), int(self.minimumHeight() * 0.07))
+        self.cancelbutton = PushButton(buttonsize, "Cancel", tooltip="Ctrl+Click to Cancel without closing")
         self.okbutton = PushButton(buttonsize, "Ok")
         self.applybutton = PushButton(buttonsize, "Apply")
         self.defaultsbutton = PushButton(buttonsize, "Reset", tooltip="Reset all settings to their default value")
@@ -88,10 +84,25 @@ class SettingsWidget(QWidget):
         self.bottomlayout.addWidget(self.applybutton)
         self.bottomlayout.addWidget(self.defaultsbutton)
 
-        self.cancelbutton.clicked.connect(lambda close: self.close() if not QApplication.keyboardModifiers() == Qt.KeyboardModifier.ControlModifier and close is not False else Settings.cancelStage())
+        self.cancelbutton.clickedBool.connect(lambda close: self.close() if not QApplication.keyboardModifiers() == Qt.KeyboardModifier.ControlModifier and close else Settings.cancelStage())
         self.applybutton.clicked.connect(lambda: self.applySettings())
         self.okbutton.clicked.connect(lambda: self.applySettings(True))
         self.defaultsbutton.clicked.connect(self.resetSettings)
+
+        for widget in widgets:
+            if not widget.settingsisUI:
+                continue
+            
+            if not isinstance(widget.settingssection, type):
+                setting = widget()
+                connect(setting)
+                self.registeredsettings[widget.settingskey] = setting
+                rowargs = (f"<b>{widget.settingslabel}</b>", setting)
+            if widget.settingssection is not None:
+                section = newSection(widget)
+                if section is None: continue
+                rowargs = (section,)
+            self.box.addRow(*rowargs)
 
         self.page.addLayout(self.box)
         self.page.addWidget(self.bottom, alignment=Qt.AlignmentFlag.AlignBottom)
@@ -115,7 +126,7 @@ class SettingsWidget(QWidget):
             setting.stage(setting.settingsdefault)
 
     def closeEvent(self, a0):
-        self.cancelbutton.clicked.emit(False)
+        self.cancelbutton.clickedBool.emit(False)
         self.setWindowTitle(self.windowTitle().removeprefix("● "))
         return super().closeEvent(a0)
 
