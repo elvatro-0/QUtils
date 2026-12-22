@@ -2,12 +2,12 @@
 
 from qgis.core import QgsSettings
 from qgis.PyQt import sip
-from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout, QCheckBox
+from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout, QCheckBox, QRadioButton, QButtonGroup
 from qgis.PyQt.QtGui import QPalette, QColor
-from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal, QTimer
+from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal, QTimer, QSize
 from typing import Any, Callable
 
-from QUtils.Internal.BaseWidgets import ColourWidget
+from QUtils.Internal.BaseWidgets import ColourWidget, PushButton
 
 def _Set(setting: str, value):
     QgsSettings().setValue(f"QUtils/Settings/{setting}", value)
@@ -16,6 +16,8 @@ def _Get(setting: str, default, type):
 
 def ClassSection(outer):
     outer.settings = []
+    outer.setcollapsed = getattr(outer, "setcollapsed", False)
+    outer.collapsehook = getattr(outer, "collapsehook", None)
     for value in vars(outer).values():
         if isinstance(value, type) and issubclass(value, Settings):
             value.settingssection = outer
@@ -91,19 +93,26 @@ class Settings:
     @staticmethod
     def getSettingsStaging():
         return settingsStaging
+
+    @classmethod
+    def settingChangedHook(cls, callable: Callable[[Any], None]):
+        if cls.instanceValid():
+            cls.instance.settingChanged.connect(callable)
+            return True
+        return False
     
     def bind(self, setter: Callable[[Any], None], changesignal: pyqtBoundSignal):
         type(self).instance = self
         setter(self.setting())
         changesignal.connect(self.stage)
         self.settingChanged.connect(setter)
+        self.settingStaged.connect(setter)
 
 settingsStaging: dict[type[Settings], Any] = {}
 
 @IgnoreGlobalOverides
 class GlobalDefaultValues(Settings):
     settingskey = "Use_Global_Default_Values"
-    settingslabel = ""
     settingsdefault = False
     settingstype = bool
     settingChanged = pyqtSignal(bool)
@@ -197,7 +206,7 @@ class PrettyErrorHandling(QVBoxLayout, Settings):
         Selective = 1
         All = 2
 
-class ColourPickerBase(ColourWidget):
+class ColourPickerBase(ColourWidget, BaseSettingsWidget):
     settingstype = str
     settingChanged = pyqtSignal(str)
     settingStaged = pyqtSignal(str)
@@ -212,7 +221,7 @@ class ColourPickerBase(ColourWidget):
 
     def _setColor(self, colourstring: str):
         colour = QColor(colourstring)
-        self.colourramp.colorChanged.emit(colour)
+        self.setColor(colour)
         self.applyColour()
 
     def cancelHook(self):
@@ -221,10 +230,78 @@ class ColourPickerBase(ColourWidget):
 
     CancelHook = cancelHook
 
+@ClassSection
+class ColourSettings(QVBoxLayout):
+    sectionname = "Colour Settings"
+    setcollapsed = True
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.settings: list[ColourPickerBase | Settings] = [setting() for setting in self.settings if setting.settingsisUI]
+        if len(self.settings) == 0: return None
+        self.buttons_layout = QHBoxLayout()
+        self.settings_layout = QHBoxLayout()
+        self.addLayout(self.buttons_layout)
+        self.addLayout(self.settings_layout)
+        self.buttons = QButtonGroup()
+        buttonsize = QSize(int(self.settings[0].minimumWidth() * 0.13), int(self.settings[0].minimumHeight() * 0.08))
+        for id, setting in enumerate(self.settings):
+            setting.resetbutton = PushButton(buttonsize, "Reset")
+            setting.resetbutton.setToolTip("Reset To Default Colour")
+            setting.resetbutton.clicked.connect(lambda: self.settings[self.buttons.checkedId()].setColor(QColor(self.settings[self.buttons.checkedId()].settingsdefault)))
+            setting.bottomlayout_lower.addWidget(setting.resetbutton)
+            self.settings_layout.addWidget(setting)
+            setting.hide()
+            button = QRadioButton()
+            button.setToolTip(setting.buttontooltip)
+            button.setText(setting.settingslabel)
+            self.buttons_layout.addWidget(button)
+            self.buttons.addButton(button, id)
+            setting.tabs.currentChanged.connect(self.updateTabs)
 
+        self.buttons.idClicked.connect(self.setButton)
+        currentid: int = self.ShownSetting.setting()
+        self.buttons.button(currentid).setChecked(True)
+        self.settings[currentid].show()
+
+    def setButton(self, id: int):
+        for setting in self.settings:
+            setting.hide()
+        self.settings[id].show()
+        self.ShownSetting.setting(id)
+
+    def updateTabs(self, id: int):
+        for setting in self.settings:
+            setting.tabs.setCurrentIndex(id)
+
+    def collapseHook(self, collapsed: bool):
+        if not collapsed:
+            self.setButton(self.buttons.checkedId())
+
+    collapsehook = collapseHook
+
+    @IgnoreGlobalOverides
+    class ShownSetting(Settings):
+        settingskey = "ColourSettings_Shown_Setting"
+        settingsisUI = False
+        settingsdefault = 0
+        settingstype = int
+        settingChanged = pyqtSignal(int)
+
+    class FeedbackWidgetBarColour(ColourPickerBase, Settings):
+        settingslabel = "Fb Bar Colour"
+        settingskey = "ColourSettings_Feedback_Widget_Bar_Colour"
+        settingsdefault = "#965ec4"
+        buttontooltip = "Feedback Widgets Progress Bar Colour"
+
+    class FeedbackWidgetBarTextColour(ColourPickerBase, Settings):
+        settingslabel = "Fb Bar Text Colour"
+        settingskey = "ColourSettings_Feedback_Widget_Bar_Text_Colour"
+        settingsdefault = "#1d1d1d"
+        buttontooltip = "Feedback Widgets Progress Bar Text Colour"
 
 __all__ = [
     "GlobalDefaultValues",
     "PrettyErrorHandling",
-    "FeatureProcessingSettings"
+    "FeatureProcessingSettings",
+    "ColourSettings"
 ]

@@ -42,8 +42,10 @@ class SettingsWidget(QWidget):
                 if sectionname in self.registeredsettings_sections.keys():
                     continue
                 collapsebox = QgsCollapsibleGroupBox(sectionname)
-                collapsebox.setCollapsed(False)
+                collapsebox.setCollapsed(section.setcollapsed)
                 collapsebox._layout = section(collapsebox)
+                if collapsebox._layout.collapsehook is not None:
+                    collapsebox.collapsedStateChanged.connect(collapsebox._layout.collapsehook)
                 self.registeredsettings_sections[sectionname] = collapsebox
                 for setting in collapsebox._layout.settings:
                     self.registeredsettings[setting.settingskey] = setting
@@ -111,7 +113,6 @@ class SettingsWidget(QWidget):
     def resetSettings(self):
         for setting in self.registeredsettings.values():
             setting.stage(setting.settingsdefault)
-            setting._sync(setting.settingsdefault)
 
     def closeEvent(self, a0):
         self.cancelbutton.clicked.emit(False)

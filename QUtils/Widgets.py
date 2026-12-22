@@ -68,6 +68,7 @@ from bisect import bisect_left
 import re
 
 from .Internal.ErrorHandling import PrettyExeceptions, FeedbackHook
+from .Settings import ColourSettings
 from .Internal.BaseWidgets import(
     PushButton,
     ToolButton,
@@ -355,7 +356,9 @@ class FeedbackWidget(QWidget):
         self.tostartbuffer.hide()
         self.bar = QProgressBar()
         self.barpalette = QPalette()
-        self.barpalette.setColor(QPalette.ColorRole.Highlight, Color("#965EC4"))
+        barsetting = ColourSettings.FeedbackWidgetBarColour
+        barsetting.settingChangedHook(lambda colourstring: (self.barpalette.setColor(QPalette.ColorRole.Highlight, Color(colourstring)), self.bar.setPalette(self.barpalette), self.bar.repaint()))
+        self.barpalette.setColor(QPalette.ColorRole.Highlight, Color(barsetting.setting()))
         self.bar.setPalette(self.barpalette)
         self.bar.setRange(0, 100)
         self.cancelButton = PushButton(buttonsize, "Cancel")
@@ -447,6 +450,8 @@ class FeedbackWidget(QWidget):
         self.stoptostartend = False
         self.forceclose = False
         self.do_logappend = True
+        self.bartextcolour = ColourSettings.FeedbackWidgetBarTextColour.setting()
+        ColourSettings.FeedbackWidgetBarTextColour.settingChangedHook(self._setBarTextColour)
         feedback.messageLogged.connect(self.appendMessage)
         feedback.progressChanged.connect(self._setProgress)
         feedback.finished.connect(lambda complete: self._setProgress(100, True, not complete))
@@ -506,10 +511,18 @@ class FeedbackWidget(QWidget):
         self.log.append(formated)
         QgsApplication.processEvents()
 
+    def _setBarTextColour(self, colour: str):
+        self.bartextcolour = colour
+        self.barpalette.setColor(QPalette.ColorRole.HighlightedText, Color("#dfdfdf"))
+        if self.bar.value() > 50:
+            self.barpalette.setColor(QPalette.ColorRole.HighlightedText, Color(self.bartextcolour))
+        self.bar.setPalette(self.barpalette)
+        self.bar.repaint()
+
     def _setProgress(self, value, complete = False, raised = False):
         from .Processing import PrettyNumber
         if self.feedback.isCanceled():
-            self.barpalette.setColor(QPalette.ColorRole.HighlightedText, Color("#1d1d1d"))
+            self.barpalette.setColor(QPalette.ColorRole.HighlightedText, Color(self.bartextcolour))
             self.bar.setFormat(f"Canceled - {PrettyNumber(self.elapsed.elapsed() / 1000)} Seconds")
             self.bar.setPalette(self.barpalette)
             self.bar.setValue(100)
@@ -518,7 +531,7 @@ class FeedbackWidget(QWidget):
         self.bar.setFormat(f"%p% - {PrettyNumber(self.elapsed.elapsed() / 1000)} Seconds")
         self.barpalette.setColor(QPalette.ColorRole.HighlightedText, Color("#dfdfdf"))
         if self.bar.value() > 50:
-            self.barpalette.setColor(QPalette.ColorRole.HighlightedText, Color("#1d1d1d"))
+            self.barpalette.setColor(QPalette.ColorRole.HighlightedText, Color(self.bartextcolour))
         if complete:
             FeedbackHook() #empty unloads
             if raised: self.bar.setFormat(f"Exception Raised - {PrettyNumber(self.elapsed.elapsed() / 1000)} Seconds")

@@ -303,8 +303,6 @@ class ColourWidget(paintedSimpleInfoWidget):
     colorChanged = pyqtSignal(QColor)
     def __init__(self, *args, colour = None, roundness = (0, 0), **kwargs):
         super().__init__(*args, colour=colour, roundness=roundness, **kwargs)
-        self.setWindowFlag(Qt.WindowType.Window, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         screen = QApplication.primaryScreen().size()
         self.setMinimumSize(int(screen.width() * 0.2), int(screen.height() * 0.25))
         self.resize(self.minimumSize())
@@ -364,8 +362,8 @@ class ColourWidget(paintedSimpleInfoWidget):
     def applyColour(self):
         if self.color().name() == self.current_colour.color().name():
             return None
-        self.colorChanged.emit(self.color())
         self.current_colour.setColor(self.color())
+        self.colorChanged.emit(self.color())
 
     def cancelColour(self):
         self.setColor(self.current_colour.color())
