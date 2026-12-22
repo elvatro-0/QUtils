@@ -12,8 +12,9 @@ from qgis.PyQt.QtWidgets import (
     QLineEdit,
     QTextEdit
 )
-from qgis.PyQt.QtCore import pyqtSignal, Qt, QSize, QPoint, QTimer, QEvent
-from qgis.PyQt.QtGui import QColor, QPalette, QIcon, QPainter, QPen, QInputEvent, QMouseEvent, QWheelEvent, QCloseEvent, QFontInfo
+from qgis.PyQt.QtCore import pyqtSignal, Qt, QSize, QPoint, QTimer, QEvent, QRect, QRectF, QSizeF
+from qgis.PyQt.QtGui import QColor, QPalette, QIcon, QPainter, QPen, QInputEvent, QMouseEvent, QWheelEvent, QCloseEvent, QFontInfo, QPixmap, QPainterPath
+from qgis.PyQt.QtWidgets import QGraphicsDropShadowEffect, QStyleOptionTabWidgetFrame, QStyle, QStylePainter
 from qgis.gui import QgsColorWidget, QgsColorBox, QgsColorRampWidget, QgsColorWheel, QgsColorWidget, QgsColorTextWidget
 from qgis.core import QgsApplication
 from qgis.utils import iface
@@ -233,16 +234,7 @@ class SimpleInfoWidget(DragableWidget):
             self.scrollWheel.emit(1)
         return super().wheelEvent(a0)
 
-class paintedSimpleInfoWidget(SimpleInfoWidget):
-    def __init__(self, *args, colour: str = None, roundness: tuple[int, int] = (0, 0), **kwargs):
-        super().__init__(*args, **kwargs)
-        self.roundness = roundness
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        colour = self.palette().color(QPalette.ColorRole.Window).name() if colour is None else colour
-        self.colour = QColor(colour)
-        self.setObjectName("PSIW")
-        self.setStyleSheet(f"#PSIW {{ background-color: {colour};}}")
+class paintedMixin:
 
     def setColor(self, colour: QColor):
         self.colour = colour
@@ -254,10 +246,68 @@ class paintedSimpleInfoWidget(SimpleInfoWidget):
     def paintEvent(self, a0):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(self.colour)
-        painter.drawRoundedRect(self.rect(), self.roundness[0], self.roundness[1])
+        rect = QRectF(self.rect())
+        if self.border is None:
+            painter.setPen(Qt.PenStyle.NoPen)
+        else:
+            painter.setPen(QPen(QColor(self.border), 1))
+            rect.adjust(0.5, 0.5, -0.5, -0.5)
+        painter.drawPath(self.drawRect(rect))
         painter.end()
+
+    def drawRect(self, rect):
+        path = QPainterPath()
+        path.addRoundedRect(rect, *self.roundness)
+        return path
+
+    def mix(self, colour: str, roundness: tuple[int, int], raised = False, border: str = None):
+        self.roundness = roundness
+        self.border = border
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        colour = self.palette().color(QPalette.ColorRole.Window).name() if colour is None else colour
+        self.colour = QColor(colour)
+        self.setObjectName("PSIW")
+        self.setStyleSheet(f"#PSIW {{ background-color: {colour};}}")
+        if raised:
+            shadow = QGraphicsDropShadowEffect(self)
+            shadow.setBlurRadius(12)
+            shadow.setOffset(0, 2)
+            shadow.setColor(QColor(0, 0, 0, 80))
+            self.setGraphicsEffect(shadow)
+
+class paintedSimpleInfoWidget(SimpleInfoWidget, paintedMixin):
+    def __init__(self, *args, colour: str = None, roundness: tuple[int, int] = (0, 0), raised = False, border: str = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.mix(colour, roundness, raised, border)
+
+class paintedTabWidget(QTabWidget, paintedMixin):
+    def __init__(self, *args, roundness = (0, 0), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.mix(self.paneColour().name(), roundness, True, self.paneColour(0).name())
+
+    def paneColour(self, x = 50, y = 50) -> QColor:
+        option = QStyleOptionTabWidgetFrame()
+        self.initStyleOption(option)
+        option.rect = QRect(0, 0, 100, 100)
+        pixmap = QPixmap(100, 100)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QStylePainter(pixmap, self)
+        painter.drawPrimitive(QStyle.PrimitiveElement.PE_FrameTabWidget, option)
+        painter.end()
+        return pixmap.toImage().pixelColor(x, y)
+
+    def drawRect(self, rect: QRectF) -> QPainterPath:
+        path = super().drawRect(rect)
+        corner = QPainterPath()
+        corner.addRect(QRectF(rect.topLeft(), QSizeF(*self.roundness)))
+        return path.united(corner)
+
+    def rect(self):
+        option = QStyleOptionTabWidgetFrame()
+        self.initStyleOption(option)
+        return self.style().subElementRect(QStyle.SubElement.SE_TabWidgetTabPane, option, self)
 
 class BaseColourType(QWidget):
     colorChanged = pyqtSignal(QColor)
@@ -309,7 +359,7 @@ class ColourWidget(paintedSimpleInfoWidget):
         self.setMinimumSize(int(screen.width() * 0.2), int(screen.height() * 0.25))
         self.resize(self.minimumSize())
 
-        self.tabs = QTabWidget()
+        self.tabs = paintedTabWidget(roundness=(5, 5))
         self.colourramp = ColourRamp()
         self.colourwheel = ColourWheel()
         self.addTab(self.colourramp, QgsApplication.getThemeIcon("/mIconColorBox.svg"))
@@ -319,13 +369,13 @@ class ColourWidget(paintedSimpleInfoWidget):
         self.colourlabel = QLabel("<b>Current Colour</b>")
         self.bottomlayout_upper.addWidget(self.colourlabel, 1)
 
-        self.bottom = paintedSimpleInfoWidget(colour=iface.mainWindow().palette().color(QPalette.ColorRole.Base).name(), roundness=(5, 5))
+        self.bottom = paintedSimpleInfoWidget(colour=iface.mainWindow().palette().color(QPalette.ColorRole.Base).name(), roundness=(5, 5), raised=True)
         self.bottomlayout_lower = QHBoxLayout(self.bottom)
         coloursize = QSize(int(self.minimumWidth() * 0.075), int(self.minimumHeight() * 0.07))
-        self.staged_colour = paintedSimpleInfoWidget(colour="#ff0000", roundness=(5, 5))
+        self.staged_colour = paintedSimpleInfoWidget(colour="#ff0000", roundness=(5, 5), border=self.tabs.paneColour(0).name())
         self.staged_colour.setMinimumSize(coloursize)
         self.staged_colour.setToolTip("Pending Colour")
-        self.current_colour = paintedSimpleInfoWidget(colour="#ff0000", roundness=(5, 5))
+        self.current_colour = paintedSimpleInfoWidget(colour="#ff0000", roundness=(5, 5), border=self.tabs.paneColour(0).name())
         self.current_colour.setMinimumSize(coloursize)
         self.current_colour.setToolTip("Current Colour")
         self.colourtext = QgsColorTextWidget()

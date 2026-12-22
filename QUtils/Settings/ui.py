@@ -68,7 +68,7 @@ class SettingsWidget(QWidget):
             
             return collapsebox
 
-        self.bottom = paintedSimpleInfoWidget(self, colour=self.palette().color(QPalette.ColorRole.Button).name(), roundness=(6, 6))
+        self.bottom = paintedSimpleInfoWidget(self, colour=self.palette().color(QPalette.ColorRole.Button).name(), roundness=(6, 6), raised=True)
         self.bottomlayout = QHBoxLayout(self.bottom)
         self.bottomlayout.setAlignment(Qt.AlignmentFlag.AlignBottom)
         careful = QLabel('<div style="font-size: 10pt;"><b>Stuff Can Break! ~&gt;.&lt;~</b></div>')
