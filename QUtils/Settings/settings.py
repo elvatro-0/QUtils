@@ -60,9 +60,9 @@ class Settings:
             if _Get(GlobalDefaultValues.settingskey, GlobalDefaultValues.settingsdefault, GlobalDefaultValues.settingstype) and cls not in ignoreGlobalOverides:
                 return cls.settingsdefault
             return _Get(cls.settingskey, cls.settingsdefault, cls.settingstype)
-        if value == cls.setting(): return None
+        if value == _Get(cls.settingskey, cls.settingsdefault, cls.settingstype): return None
         _Set(cls.settingskey, value)
-        cls._sync(value)
+        cls._sync(cls.setting())
 
     @classmethod
     def _sync(cls, value):
