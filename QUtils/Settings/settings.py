@@ -311,6 +311,31 @@ class ColourSettings(QVBoxLayout):
         settingsdefault = "#1d1d1d"
         buttontooltip = "Feedback Widgets Progress Bar Text Colour"
 
+    class PeakAsciiTabBarColour(ColourPickerBase, Settings):
+        settingslabel = "Peak Tab Bar Colour"
+        settingskey = "ColourSettings_Peak_Ascii_Tab_Bar_Colour"
+        settingsdefault = "#5f095f"
+        buttontooltip = "RasterProcessings Peak Ascii Output-Tabs Bar Colour"
+
+    class PeakAsciiTabBarTextColour(ColourPickerBase, Settings):
+        settingslabel = "Peak Tab Bar Text Colour"
+        settingskey = "ColourSettings_Peak_Ascii_Tab_Bar_Text_Colour"
+        settingsdefault = "#ececec"
+        buttontooltip = "RasterProcessings Peak Ascii Output-Tabs Bar Text Colour"
+
+    class TCSAsciiTabBarColour(ColourPickerBase, Settings):
+        settingslabel = "TCS Tab Bar Colour"
+        settingskey = "ColourSettings_TCS_Ascii_Tab_Bar_Colour"
+        settingsdefault = "#5f095f"
+        buttontooltip = "TopographicCrossSections Ascii Output-Tabs Bar Colour"
+
+    class TCSAsciiTabBarTextColour(ColourPickerBase, Settings):
+        settingslabel = "TCS Tab Bar Text Colour"
+        settingskey = "ColourSettings_TCS_Ascii_Tab_Bar_Text_Colour"
+        settingsdefault = "#ececec"
+        buttontooltip = "TopographicCrossSections Ascii Output-Tabs Bar Text Colour"
+
+
 @dataclass(frozen=True)
 class FromSettings[S]:
     setting: type[SettingsType[S]]

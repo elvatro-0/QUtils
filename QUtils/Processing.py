@@ -65,6 +65,7 @@ from qgis.core import(
     QgsProviderRegistry,
     QgsRasterBlock
 )
+from qgis.PyQt.QtGui import QPalette
 from qgis.PyQt import QtCore
 from qgis import processing
 from typing import TYPE_CHECKING, Union, overload, Iterator, Iterable, Callable, Generator
@@ -1494,9 +1495,17 @@ class RasterProcessing(BaseLayerProcesser):
             linestring += f"\n \n{'=♡' * ((bins + len(str(maxsum)) + 1) // 2)}="
             linestring += self.HistogramTable(columns, band, True)
         
-        feedback, widget, tab = newFeedbackTab(self.feedback, tabname, Color("#5F095F"), f"{self.name()}@{band} Histogram", Color("#ECECEC"))
+        feedback, widget, tab = newFeedbackTab(
+            self.feedback,
+            tabname,
+            Color(ColourSettings.PeakAsciiTabBarColour.setting()),
+            f"{self.name()}@{band} Histogram",
+            Color(ColourSettings.PeakAsciiTabBarTextColour.setting())
+            )
         if tab:
             widget.addTab(tab)
+            ColourSettings.PeakAsciiTabBarColour.settingChangedHook(lambda colourstring: (tab.barpalette.setColor(QPalette.ColorRole.Base, Color(colourstring)), tab.bar.setPalette(tab.barpalette), tab.bar.repaint()))
+            ColourSettings.PeakAsciiTabBarTextColour.settingChangedHook(lambda colourstring: (tab.barpalette.setColor(QPalette.ColorRole.Text, Color(colourstring)), tab.bar.setPalette(tab.barpalette), tab.bar.repaint()))
             setattr(self, f"tabfeedback@{band}", feedback)
 
         feedback.pushInfo(f"{'=♡' * 35}=")
@@ -1581,6 +1590,8 @@ class RasterProcessing(BaseLayerProcesser):
             feedback.pushCommandInfo(linestring)
             if newtab:
                 widget.addTab(newtab, tabname)
+                ColourSettings.TCSAsciiTabBarColour.settingChangedHook(lambda colourstring: (newtab.barpalette.setColor(QPalette.ColorRole.Base, Color(colourstring)), newtab.bar.setPalette(newtab.barpalette), newtab.bar.repaint()))
+                ColourSettings.TCSAsciiTabBarTextColour.settingChangedHook(lambda colourstring: (newtab.barpalette.setColor(QPalette.ColorRole.Text, Color(colourstring)), newtab.bar.setPalette(newtab.barpalette), newtab.bar.repaint()))
         return self
 
     def xyToColRow(self, x: float, y: float) -> tuple[int, int]:
