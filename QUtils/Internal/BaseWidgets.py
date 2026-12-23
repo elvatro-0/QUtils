@@ -13,16 +13,13 @@ from qgis.PyQt.QtWidgets import (
     QTextEdit
 )
 from qgis.PyQt.QtCore import pyqtSignal, Qt, QSize, QPoint, QTimer, QEvent, QRect, QRectF, QSizeF
-from qgis.PyQt.QtGui import QColor, QPalette, QIcon, QPainter, QPen, QInputEvent, QMouseEvent, QWheelEvent, QCloseEvent, QFontInfo, QPixmap, QPainterPath, QCursor, QScreen
+from qgis.PyQt.QtGui import QColor, QPalette, QIcon, QPainter, QPen, QInputEvent, QMouseEvent, QWheelEvent, QCloseEvent, QFontInfo, QPixmap, QPainterPath, QScreen
 from qgis.PyQt.QtWidgets import QGraphicsDropShadowEffect, QStyleOptionTabWidgetFrame, QStyle, QStylePainter
 from qgis.gui import QgsColorWidget, QgsColorBox, QgsColorRampWidget, QgsColorWheel, QgsColorWidget, QgsColorTextWidget
 from qgis.core import QgsApplication
 from qgis.utils import iface
 from typing import Callable
 import re
-
-import QUtils
-
 
 class PushButton(QPushButton):
     mouseOver = pyqtSignal(bool)
@@ -376,6 +373,10 @@ class ColourSamplerOverlay(QWidget):
         self.setCursor(Qt.CursorShape.CrossCursor)
         self.setMouseTracking(True)
         self.colourbox = colourbox
+        self.border = Border(parent=self, roundness=(0, 0), flags=Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowTransparentForInput | Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.border.setGeometry(self.geometry())
+        self.border.move(self.border.x() - int(self.border._width / 2), self.border.y() - int(self.border._width / 2))
+        self.border.show()
 
     def paintEvent(self, a0):
         painter = QPainter(self)
