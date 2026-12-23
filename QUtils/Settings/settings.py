@@ -4,7 +4,7 @@ from qgis.core import QgsSettings
 from qgis.PyQt import sip
 from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout, QCheckBox, QRadioButton, QButtonGroup, QGridLayout
 from qgis.PyQt.QtGui import QPalette, QColor
-from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal, QTimer, QSize
+from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal, QTimer, QSize, QObject
 from typing import Any, Callable, overload, Protocol, Final
 from enum import Enum
 from dataclasses import dataclass
@@ -58,7 +58,7 @@ class Settings:
     @classmethod
     def setting(cls, value = None):
         if value is None:
-            if _Get(GlobalDefaultValues.settingskey, GlobalDefaultValues.settingsdefault, GlobalDefaultValues.settingstype) and cls not in ignoreGlobalOverides:
+            if cls.isGlobalOveride() and cls not in ignoreGlobalOverides:
                 return cls.settingsdefault
             return _Get(cls.settingskey, cls.settingsdefault, cls.settingstype)
         if value == _Get(cls.settingskey, cls.settingsdefault, cls.settingstype): return None
@@ -80,7 +80,15 @@ class Settings:
         return True
 
     @classmethod
+    def isGlobalOveride(cls) -> bool:
+        return _Get(GlobalDefaultValues.settingskey, GlobalDefaultValues.settingsdefault, GlobalDefaultValues.settingstype)
+
+    @classmethod
     def stage(cls, value):
+        if cls.isGlobalOveride():
+            if cls.instanceValid():
+                cls.instance.settingStaged.emit(_Get(cls.settingskey, cls.settingsdefault, cls.settingstype))
+            return None
         if value == cls.setting():
             settingsStaging.pop(cls, None)
         else:
@@ -116,20 +124,26 @@ class Settings:
     
     def bind(self, setter: Callable[[Any], None], changesignal: pyqtBoundSignal):
         type(self).instance = self
-        setter(self.setting())
+        setter(_Get(self.settingskey, self.settingsdefault, self.settingstype))
         changesignal.connect(self.stage)
         self.settingChanged.connect(setter)
-        self.settingStaged.connect(setter)
+        if self.settingsisUI:
+            self.settingStaged.connect(setter)
 
 settingsStaging: dict[type[Settings], Any] = {}
 
 @IgnoreGlobalOverides
-class GlobalDefaultValues(Settings):
+class GlobalDefaultValues(QObject, Settings):
     settingskey = "Use_Global_Default_Values"
     settingsdefault = False
     settingstype = bool
     settingChanged = pyqtSignal(bool)
+    changeSignal = pyqtSignal(bool)
     settingsisUI = False
+    def __init__(self, parent):
+        super().__init__(parent)
+        none = lambda x: None
+        self.bind(none, self.changeSignal)
 
 class BaseSettingsWidget:
     tooltip: str = None
@@ -213,6 +227,10 @@ class PrettyErrorHandling(QVBoxLayout, Settings):
 
         self.addLayout(self.labelbox)
         self.addWidget(self.slider)
+
+    def setEnabled(self, enable: bool):
+        for widget in (self.slider, self.label_boring, self.label_selective, self.label_all):
+            widget.setEnabled(enable)
 
     class PrettyLevel:
         Boring = 0

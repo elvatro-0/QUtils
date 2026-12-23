@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 from QUtils import QUtilsIcon
 from QUtils.Widgets import paintedSimpleInfoWidget, PushButton
-from .settings import Settings
+from .settings import Settings, GlobalDefaultValues
 widgets = Settings.__subclasses__()
 
 class SettingsWidget(QWidget):
@@ -91,6 +91,10 @@ class SettingsWidget(QWidget):
         self.defaultsbutton.clicked.connect(self.resetSettings)
 
         for widget in widgets:
+            if widget.settingskey == "Use_Global_Default_Values":
+                self.globalOveride = widget(self)
+                self.globalOveride.settingChanged.connect(self.settingsDisabled)
+
             if not widget.settingsisUI:
                 continue
             
@@ -108,7 +112,13 @@ class SettingsWidget(QWidget):
         self.page.addLayout(self.box)
         self.page.addWidget(self.bottom, alignment=Qt.AlignmentFlag.AlignBottom)
 
+        self.settingsDisabled(self.globalOveride.setting())
+
         QTimer.singleShot(0, lambda: self.setMinimumSize(self.size()))
+
+    def settingsDisabled(self, disable: bool):
+        for setting in self.registeredsettings.values():
+            setting.setEnabled(not disable)
 
     def applySettings(self, close = False):
         Settings.applyStage()
