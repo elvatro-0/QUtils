@@ -60,10 +60,14 @@ class Settings:
         if value is None:
             if cls.isGlobalOveride() and cls not in ignoreGlobalOverides:
                 return cls.settingsdefault
-            return _Get(cls.settingskey, cls.settingsdefault, cls.settingstype)
-        if value == _Get(cls.settingskey, cls.settingsdefault, cls.settingstype): return None
+            return cls._getCurrentSetting()
+        if value == cls._getCurrentSetting(): return None
         _Set(cls.settingskey, value)
         cls._sync(cls.setting())
+
+    @classmethod
+    def _getCurrentSetting(cls):
+        return _Get(cls.settingskey, cls.settingsdefault, cls.settingstype)
 
     @classmethod
     def _sync(cls, value):
@@ -87,7 +91,7 @@ class Settings:
     def stage(cls, value):
         if cls.isGlobalOveride():
             if cls.instanceValid():
-                cls.instance.settingStaged.emit(_Get(cls.settingskey, cls.settingsdefault, cls.settingstype))
+                cls.instance.settingStaged.emit(cls._getCurrentSetting())
             return None
         if value == cls.setting():
             settingsStaging.pop(cls, None)
@@ -124,7 +128,7 @@ class Settings:
     
     def bind(self, setter: Callable[[Any], None], changesignal: pyqtBoundSignal):
         type(self).instance = self
-        setter(_Get(self.settingskey, self.settingsdefault, self.settingstype))
+        setter(self._getCurrentSetting())
         changesignal.connect(self.stage)
         self.settingChanged.connect(setter)
         if self.settingsisUI:
@@ -256,7 +260,7 @@ class ColourPickerBase(ColourWidget, BaseSettingsWidget):
         self.applyColour()
 
     def cancelHook(self):
-        self.setColor(QColor(self.setting()))
+        self.setColor(QColor(self._getCurrentSetting()))
         self.applyColour()
 
     CancelHook = cancelHook

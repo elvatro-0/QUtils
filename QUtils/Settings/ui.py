@@ -14,8 +14,9 @@ if TYPE_CHECKING:
         pass
 
 from QUtils import QUtilsIcon
-from QUtils.Widgets import paintedSimpleInfoWidget, PushButton
-from .settings import Settings, GlobalDefaultValues
+from QUtils.Widgets import paintedSimpleInfoWidget, PushButton, ToolButton
+from QUtils.Internal.BaseWidgets import TopMessageWidget
+from .settings import Settings
 widgets = Settings.__subclasses__()
 
 class SettingsWidget(QWidget):
@@ -109,16 +110,60 @@ class SettingsWidget(QWidget):
                 rowargs = (section,)
             self.box.addRow(*rowargs)
 
+        self.messagebar = TopMessageWidget(raised=True, parent=self, roundness=(6, 6), colour="#263850", border="#252C36", stretch=10)
+        self.messagebar.hide()
+        self.messagetimer = QTimer(self)
+        self.messagetimer.timeout.connect(self.hideMessageBar)
+        self.messagebar.closebutton = ToolButton(QSize(int(self.messagebar.height() * 1.5), int(self.messagebar.height() * 1.5)), parent=self.messagebar, tooltip="Close", icon=QgsApplication.getThemeIcon('/mIconClose.svg'))
+        self.messagebar.closebutton.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.messagebar.closebutton.setStyleSheet('QToolButton { border: none; background: transparent; }')
+        self.messagebar.closebutton.clicked.connect(self.hideMessageBar)
+        self.messagebar.page.addStretch(1)
+        self.messagebar.page.addWidget(self.messagebar.closebutton)
+
+        self.globalsmessage = paintedSimpleInfoWidget(self, colour="#263850", border="#252C36", roundness=(6, 6), raised=True)
+        self.globalsmessage_layout = QHBoxLayout(self.globalsmessage)
+        self.globalsmessage.endglobalbutton = PushButton(self.okbutton.size(), "Stop", parent=self.messagebar, tooltip="Stop Global Default Overides")
+        self.globalsmessage.endglobalbutton.clicked.connect(lambda: self.globalOveride.setting(False))
+        self.globalsmessage.label = QLabel(f'<div style="font-size: 10pt;"><b>Global Defaults Are Set</b></div>', self.globalsmessage)
+        self.globalsmessage_layout.addWidget(self.globalsmessage.label)
+        self.globalsmessage_layout.addStretch(0)
+        self.globalsmessage_layout.addWidget(self.globalsmessage.endglobalbutton)
+
+        self.messagequeue: list[tuple[str, int | None]] = []
+
+        self.page.addWidget(self.messagebar)
+        self.page.addSpacing(10)
         self.page.addLayout(self.box)
+        self.page.addStretch(1)
+        self.page.addWidget(self.globalsmessage, alignment=Qt.AlignmentFlag.AlignBottom)
         self.page.addWidget(self.bottom, alignment=Qt.AlignmentFlag.AlignBottom)
 
         self.settingsDisabled(self.globalOveride.setting())
 
         QTimer.singleShot(0, lambda: self.setMinimumSize(self.size()))
 
+    def pushMessage(self, message: str, msc: int = None):
+        if not self.messagebar.isHidden():
+            self.messagequeue.append((message, msc))
+            return None
+        self.messagetimer.stop()
+        self.messagebar.setMessage(message)
+        self.messagebar.show()
+        if msc is not None:
+            self.messagetimer.start(msc)
+
+    def hideMessageBar(self):
+        self.messagetimer.stop()
+        self.messagebar.hide()
+        if self.messagequeue:
+            self.pushMessage(*self.messagequeue.pop(0))
+
     def settingsDisabled(self, disable: bool):
         for setting in self.registeredsettings.values():
             setting.setEnabled(not disable)
+        self.bottom.setVisible(not disable)
+        self.globalsmessage.setVisible(disable)
 
     def applySettings(self, close = False):
         Settings.applyStage()

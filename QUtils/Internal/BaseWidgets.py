@@ -12,9 +12,9 @@ from qgis.PyQt.QtWidgets import (
     QLineEdit,
     QTextEdit
 )
-from qgis.PyQt.QtCore import pyqtSignal, Qt, QSize, QPoint, QTimer, QEvent, QRect, QRectF, QSizeF
+from qgis.PyQt.QtCore import pyqtSignal, Qt, QSize, QPoint, QTimer, QEvent, QRect, QRectF, QSizeF, QPointF
 from qgis.PyQt.QtGui import QColor, QPalette, QIcon, QPainter, QPen, QInputEvent, QMouseEvent, QWheelEvent, QCloseEvent, QFontInfo, QPixmap, QPainterPath, QScreen
-from qgis.PyQt.QtWidgets import QGraphicsDropShadowEffect, QStyleOptionTabWidgetFrame, QStyle, QStylePainter
+from qgis.PyQt.QtWidgets import QGraphicsDropShadowEffect, QStyleOptionTabWidgetFrame, QStyle, QStylePainter, QLayout
 from qgis.gui import QgsColorWidget, QgsColorBox, QgsColorRampWidget, QgsColorWheel, QgsColorWidget, QgsColorTextWidget
 from qgis.core import QgsApplication
 from qgis.utils import iface
@@ -285,6 +285,30 @@ class paintedSimpleInfoWidget(SimpleInfoWidget, paintedMixin):
     def setColor(self, colour):
         super().setColor(colour)
         self.colorChanged.emit(colour)
+
+class TopMessageWidget(paintedSimpleInfoWidget):
+    def __init__(self, *args, message: str = "", colour: str = None, roundness: tuple[int, int] = (0, 0), stretch = 0, raised=False, border: str = None, **kwargs):
+        super().__init__(*args, colour=colour, roundness=roundness, raised=raised, border=border, **kwargs)
+        self.stretch = stretch
+        self.label = QLabel(f'<div style="font-size: 10pt;"><b>{message}</b></div>', self)
+        self.label.setFixedHeight(15)
+        self.page = QHBoxLayout(self)
+        self.page.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        self.page.addWidget(self.label, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.setMaximumHeight(self.label.height())
+
+    def setMessage(self, message: str):
+        self.label.setText(f'<div style="font-size: 10pt;"><b>{message}</b></div>')
+
+    def _stretch(self):
+        return self.roundness[1] + 1 + self.stretch
+
+    def drawRect(self, rect: QRectF) -> QPainterPath:
+        return super().drawRect(rect.adjusted(0, -self._stretch(), 0, 0))
+    
+class BottomMessageWidget(TopMessageWidget):
+    def drawRect(self, rect: QRectF) -> QPainterPath:
+        return paintedMixin.drawRect(self, rect.adjusted(0, 0, 0, self._stretch()))
 
 class paintedTabWidget(QTabWidget, paintedMixin):
     def __init__(self, *args, roundness = (0, 0), **kwargs):
