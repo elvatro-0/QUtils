@@ -285,6 +285,7 @@ class ColourSettings(QVBoxLayout):
             button = QRadioButton()
             button.setToolTip(setting.buttontooltip)
             button.setText(setting.settingslabel)
+            setting.staged_colour.colorChanged.connect(lambda: self.starButton(self.settings[self.buttons.checkedId()], self.buttons.checkedButton()))
             self.buttons_layout.addWidget(button, id // 4, id % 4)
             self.buttons.addButton(button, id)
             setting.tabs.currentChanged.connect(self.updateTabs)
@@ -293,6 +294,12 @@ class ColourSettings(QVBoxLayout):
         currentid: int = max(0, min(self.ShownSetting.setting(), len(self.settings) - 1))
         self.buttons.button(currentid).setChecked(True)
         self.settings[currentid].show()
+
+    def starButton(self, setting: ColourPickerBase, button: QRadioButton):
+        if setting.staged_colour.color().name() == setting.current_colour.color().name():
+            button.setText(button.text().removeprefix("● "))
+        elif "●" not in button.text():
+            button.setText("● " + button.text())
 
     def setButton(self, id: int):
         for setting in self.settings:

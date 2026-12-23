@@ -277,9 +277,14 @@ class paintedMixin:
             self.setGraphicsEffect(shadow)
 
 class paintedSimpleInfoWidget(SimpleInfoWidget, paintedMixin):
+    colorChanged = pyqtSignal(QColor)
     def __init__(self, *args, colour: str = None, roundness: tuple[int, int] = (0, 0), raised = False, border: str = None, **kwargs):
         super().__init__(*args, **kwargs)
         self.mix(colour, roundness, raised, border)
+
+    def setColor(self, colour):
+        super().setColor(colour)
+        self.colorChanged.emit(colour)
 
 class paintedTabWidget(QTabWidget, paintedMixin):
     def __init__(self, *args, roundness = (0, 0), **kwargs):
