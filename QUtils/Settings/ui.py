@@ -67,6 +67,8 @@ class SettingsWidget(QWidget):
             collapsehook = getattr(collapsebox._layout, "collapsehook", None)
             if collapsehook is not None:
                 collapsebox.collapsedStateChanged.connect(collapsehook)
+
+            collapsebox.collapsedStateChanged.connect(self.fitSize)
             
             return collapsebox
 
@@ -141,7 +143,17 @@ class SettingsWidget(QWidget):
 
         self.settingsDisabled(self.globalOveride.setting())
 
-        QTimer.singleShot(0, lambda: self.setMinimumSize(self.size()))
+        global SETTINGSWIDGET
+        SETTINGSWIDGET = self
+        self._dofit = False
+
+    def show(self):
+        super().show()
+        self.fitSize()
+
+    def fitSize(self):
+        if not (self.isMaximized() or self.isFullScreen()):
+            QTimer.singleShot(0, lambda: self.resize(self.page.minimumSize()))
 
     def pushMessage(self, message: str, msc: int = None):
         if not self.messagebar.isHidden():
@@ -164,6 +176,7 @@ class SettingsWidget(QWidget):
             setting.setEnabled(not disable)
         self.bottom.setVisible(not disable)
         self.globalsmessage.setVisible(disable)
+        self.fitSize()
 
     def applySettings(self, close = False):
         Settings.applyStage()
@@ -180,6 +193,13 @@ class SettingsWidget(QWidget):
     def resetSettings(self):
         for setting in self.registeredsettings.values():
             setting.stage(setting.settingsdefault)
+
+    def resizeEvent(self, a0):
+        fit = False
+        if self.isMaximized() or self.isFullScreen():
+            fit = True
+        super().resizeEvent(a0)
+        if fit: self.fitSize()
 
     def closeEvent(self, a0):
         self.cancelbutton.clickedBool.emit(False)
@@ -199,3 +219,9 @@ class SettingsAction(QAction):
         if not sip.isdeleted(self.widget):
             self.widget.deleteLater()
         self.iface.removeToolBarIcon(self)
+
+global SETTINGSWIDGET
+SETTINGSWIDGET: SettingsWidget | None = None
+
+def getSettingsWidget():
+    return SETTINGSWIDGET
