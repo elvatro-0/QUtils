@@ -285,7 +285,7 @@ class ColourSettings(QVBoxLayout):
             button = QRadioButton()
             button.setToolTip(setting.buttontooltip)
             button.setText(setting.settingslabel)
-            setting.staged_colour.colorChanged.connect(lambda: self.starButton(self.settings[self.buttons.checkedId()], self.buttons.checkedButton()))
+            setting.staged_colour.colorChanged.connect(lambda *x, s=setting, b=button: self.starButton(s, b))
             self.buttons_layout.addWidget(button, id // 4, id % 4)
             self.buttons.addButton(button, id)
             setting.tabs.currentChanged.connect(self.updateTabs)
