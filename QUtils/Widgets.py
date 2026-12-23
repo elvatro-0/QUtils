@@ -67,6 +67,7 @@ from typing import Any, Literal, Callable
 from bisect import bisect_left
 import re
 
+import QUtils
 from .Internal.ErrorHandling import PrettyExeceptions, FeedbackHook
 from .Settings import ColourSettings
 from .Internal.BaseWidgets import(
@@ -1069,18 +1070,18 @@ class FeedbackWidget(QWidget):
         widget.show()
         widget.activateWindow()
 
-def newFeedbackTab(feedback: Feedback, tabname: str | None, barcolour: QColor = None, bartext: str = None, bartextcolour: QColor = None, wrap = False) -> tuple[Feedback, FeedbackWidget | None, FeedbackWidget | Literal[False]]:
+def newFeedbackTab(feedback: Feedback, tabname: str | None, barcolour: QColor = None, bartext: str = None, bartextcolour: QColor = None, wrap = False) -> tuple[Feedback, FeedbackWidget | None, FeedbackWidget | None]:
     from .Console import Feedback
     if not isinstance(feedback, Feedback):
-        return feedback, None, False
+        return feedback, None, None
     elif tabname is None:
-        return feedback, feedback.widget, False
+        return feedback, feedback.widget, None
     elif feedback.widget is None:
         print("Feedback has no FeedbackWidget!")
-        return feedback, None, False
+        return feedback, None, None
     elif not feedback.widget.withtabs:
         feedback.pushWarning("FeedbackWidget initialised without tabs")
-        return feedback, feedback.widget, False
+        return feedback, feedback.widget, None
     _widget = feedback.widget
     feedback = Feedback()
     widget = FeedbackWidget(feedback, tabname=tabname)

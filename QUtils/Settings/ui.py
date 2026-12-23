@@ -123,7 +123,7 @@ class SettingsWidget(QWidget):
 
         self.globalsmessage = paintedSimpleInfoWidget(self, colour="#263850", border="#252C36", roundness=(6, 6), raised=True)
         self.globalsmessage_layout = QHBoxLayout(self.globalsmessage)
-        self.globalsmessage.endglobalbutton = PushButton(self.okbutton.size(), "Stop", parent=self.messagebar, tooltip="Stop Global Default Overides")
+        self.globalsmessage.endglobalbutton = PushButton(self.okbutton.size(), "Stop", parent=self.messagebar, tooltip="Stop Global Default Overrides")
         self.globalsmessage.endglobalbutton.clicked.connect(lambda: self.globalOveride.setting(False))
         self.globalsmessage.label = QLabel(f'<div style="font-size: 10pt;"><b>Global Defaults Are Set</b></div>', self.globalsmessage)
         self.globalsmessage_layout.addWidget(self.globalsmessage.label)

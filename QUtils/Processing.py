@@ -802,7 +802,7 @@ class VectorProcessing(BaseLayerProcesser):
         :param maintaincontainer: dictates if this layer should be the container FeatureProcessing iterates over (if True),
         or if the features should be iterated over separately in a new container (if False)\n
         """
-        maintaincontainer = maintaincontainer | FROM_SETTINGS
+        maintaincontainer |= FROM_SETTINGS
         if maintaincontainer:
             return FeatureProcessing(self, self.context, self.feedback, request=request)
         return FeatureProcessing(self.getFeatures(), self.context, self.feedback, request=request)
@@ -1502,7 +1502,7 @@ class RasterProcessing(BaseLayerProcesser):
             f"{self.name()}@{band} Histogram",
             Color(ColourSettings.PeakAsciiTabBarTextColour.setting())
             )
-        if tab:
+        if tab is not None:
             widget.addTab(tab)
             ColourSettings.PeakAsciiTabBarColour.settingChangedHook(lambda colourstring: (tab.barpalette.setColor(QPalette.ColorRole.Base, Color(colourstring)), tab.bar.setPalette(tab.barpalette), tab.bar.repaint()))
             ColourSettings.PeakAsciiTabBarTextColour.settingChangedHook(lambda colourstring: (tab.barpalette.setColor(QPalette.ColorRole.Text, Color(colourstring)), tab.bar.setPalette(tab.barpalette), tab.bar.repaint()))
@@ -1557,7 +1557,7 @@ class RasterProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
 
     def topographicCrossSection(self, transect: Iterable[QgsPointXY], resolution: float, band: int = 1, graphheight: int = 29, minY: float = None, returndict = False, tabname: str = None):
-        feedback, widget, newtab = newFeedbackTab(self.feedback, tabname, Color("#5F095F"), f"{self.name()} Cross-Section", Color("#ECECEC"))
+        feedback, widget, newtab = newFeedbackTab(self.feedback, tabname, Color(ColourSettings.TCSAsciiTabBarColour.setting()), f"{self.name()} Cross-Section", Color(ColourSettings.TCSAsciiTabBarTextColour.setting()))
 
         self.dataprovider = QgsProviderRegistry.instance().createProvider(self.providerType(), self.source(), QgsDataProvider.ProviderOptions())
         line = QgsGeometry.fromPolylineXY(transect)
@@ -1588,7 +1588,7 @@ class RasterProcessing(BaseLayerProcesser):
             linestring += renderGraph(graphdict, graphheight, minValue=0, maxValue=_max, minY=minY, feedback=self.feedback)
             linestring += "\n····m"
             feedback.pushCommandInfo(linestring)
-            if newtab:
+            if newtab is not None:
                 widget.addTab(newtab, tabname)
                 ColourSettings.TCSAsciiTabBarColour.settingChangedHook(lambda colourstring: (newtab.barpalette.setColor(QPalette.ColorRole.Base, Color(colourstring)), newtab.bar.setPalette(newtab.barpalette), newtab.bar.repaint()))
                 ColourSettings.TCSAsciiTabBarTextColour.settingChangedHook(lambda colourstring: (newtab.barpalette.setColor(QPalette.ColorRole.Text, Color(colourstring)), newtab.bar.setPalette(newtab.barpalette), newtab.bar.repaint()))
