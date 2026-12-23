@@ -27,6 +27,7 @@ class SettingsWidget(QWidget):
         self.setWindowTitle("QUtils Settings")
         self.setWindowIcon(QUtilsIcon)
         self.page = QVBoxLayout(self)
+        self.page.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         self.box = QFormLayout()
         self.box.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         self.registeredsettings: dict[str, Settings] = {}

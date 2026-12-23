@@ -2,12 +2,13 @@
 
 from qgis.core import QgsSettings
 from qgis.PyQt import sip
-from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout, QCheckBox, QRadioButton, QButtonGroup
+from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout, QCheckBox, QRadioButton, QButtonGroup, QGridLayout
 from qgis.PyQt.QtGui import QPalette, QColor
 from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal, QTimer, QSize
 from typing import Any, Callable, overload, Protocol, Final
 from enum import Enum
 from dataclasses import dataclass
+import math
 
 from QUtils.Internal.BaseWidgets import ColourWidget, PushButton
 
@@ -250,7 +251,7 @@ class ColourSettings(QVBoxLayout):
         super().__init__(parent)
         self.settings: list[ColourPickerBase | Settings] = [setting() for setting in self.settings if setting.settingsisUI]
         if len(self.settings) == 0: return None
-        self.buttons_layout = QHBoxLayout()
+        self.buttons_layout = QGridLayout()
         self.settings_layout = QHBoxLayout()
         self.addLayout(self.buttons_layout)
         self.addLayout(self.settings_layout)
@@ -266,7 +267,7 @@ class ColourSettings(QVBoxLayout):
             button = QRadioButton()
             button.setToolTip(setting.buttontooltip)
             button.setText(setting.settingslabel)
-            self.buttons_layout.addWidget(button)
+            self.buttons_layout.addWidget(button, id // 4, id % 4)
             self.buttons.addButton(button, id)
             setting.tabs.currentChanged.connect(self.updateTabs)
 
