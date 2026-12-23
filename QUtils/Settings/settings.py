@@ -386,11 +386,14 @@ class SettingsFlag(Enum):
     def __getitem__[S](self, setting: type[SettingsType[S]]) -> FromSettings[S]:
         return FromSettings(setting)
 
+    @staticmethod
     @overload
-    def __ror__[S](self, other: FromSettings[S]) -> S: ...
+    def __ror__[S](other: FromSettings[S]) -> S: ...
+    @staticmethod
     @overload
-    def __ror__[O](self, other: O) -> O: ...
-    def __ror__(self, other):
+    def __ror__[O](other: O) -> O: ...
+    @staticmethod
+    def __ror__(other):
         return other() if isinstance(other, FromSettings) else other 
     
 FROM_SETTINGS: Final = SettingsFlag.FROM_SETTINGS
