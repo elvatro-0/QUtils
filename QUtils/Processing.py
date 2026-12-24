@@ -536,16 +536,39 @@ class VectorProcessing(BaseLayerProcesser):
 
         return self
 
-    def moveFields(self, positions: list[tuple[int, int]]):
+    @PrettyExeceptions
+    def moveFields(self, *positions: tuple[int, int]):
+        """
+        (from, to)\n
+        NOTE: Needs to be run in an edit session.
+        """
+        if self.fields().count() - 1 < max([from_ for from_, to in positions]):
+            raise QgsProcessingException("Cannot move from a field position that doesnt exist!")
+
         features = self.Features(maintaincontainer=False)
         features.setConnectFeatures(False)
         features.setFeatureIdReturn(True)
 
-        self.dataProvider().deleteAttributes(pos[0] for pos in positions)
+        fields = self.fields()
+        _fid_index = None
+        if "_fid_" in fields.names():
+            _fid_index = fields.indexFromName("_fid_")
+
+        fieldslist = list(fields)
+        for from_, to in positions:
+            field = fieldslist.pop(from_)
+            fieldslist.insert(to, field)
+        newfields = QgsFields(fieldslist)
+        self.dataProvider().deleteAttributes(self.fields().allAttributesList())
+        self.dataProvider().addAttributes(newfields)
+
         self.updateFields()
+
         for feature in self.getFeatures():
             attrs: list = features[feature.id()].attributes()
-            attrs.pop(0) #FeatureProcessings _fid_ field
+            _fid_ = attrs.pop(0) #FeatureProcessings _fid_ field
+            if _fid_index is not None:
+                attrs.insert(_fid_index, _fid_)
             for from_, to in positions:
                 attr = attrs.pop(from_)
                 attrs.insert(to, attr)
@@ -1172,7 +1195,15 @@ class FeatureProcessing:
         else:
             newpositions = positions
         self.featurestore.addFields(fields, newpositions)
-        if self._bulkbuffer != None:
+        if self._bulkbuffer is not None:
+            self._bulkbuffer.updateFields()
+
+    @PrettyExeceptions
+    def moveFields(self, *positions: tuple[int, int]):
+        if [from_ for from_, to in positions if from_ == 0]:
+            raise QgsProcessingException("Cannot move \_fid field!")
+        self.featurestore.moveFields(*positions)
+        if self._bulkbuffer is not None:
             self._bulkbuffer.updateFields()
 
     def deleteContainerFromContext(self):
