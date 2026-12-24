@@ -58,16 +58,16 @@ class Settings:
     @classmethod
     def setting(cls, value = None):
         if value is None:
-            if cls.isGlobalOveride() and cls not in ignoreGlobalOverides:
+            if Settings.isGlobalOveride() and cls not in ignoreGlobalOverides:
                 return cls.settingsdefault
             return cls._getCurrentSetting()
         popped = settingsStaging.pop(cls, None)
         if value == cls._getCurrentSetting():
             if popped is not None and cls.instanceValid(): #passes when cls is staged and setting(value) is called in code.
                 cls.instance.settingStaged.emit(value)
-            return None
+            if not Settings.isGlobalOveride(): return None
         _Set(cls.settingskey, value)
-        cls._sync(cls.setting())
+        cls._sync(cls._getCurrentSetting())
 
     @classmethod
     def _getCurrentSetting(cls):
@@ -87,13 +87,13 @@ class Settings:
             return False
         return True
 
-    @classmethod
-    def isGlobalOveride(cls) -> bool:
+    @staticmethod
+    def isGlobalOveride() -> bool:
         return _Get(GlobalDefaultValues.settingskey, GlobalDefaultValues.settingsdefault, GlobalDefaultValues.settingstype)
 
     @classmethod
     def stage(cls, value):
-        if cls.isGlobalOveride():
+        if Settings.isGlobalOveride():
             if cls.instanceValid():
                 cls.instance.settingStaged.emit(cls._getCurrentSetting())
             return None
