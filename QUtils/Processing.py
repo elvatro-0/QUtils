@@ -943,7 +943,7 @@ class FeatureProcessing:
                         _qgsfeaturestor.addFeature(feature)
                 else:
                     fields = next(iter(features_context), QgsFeature()).fields()
-                    if "_fid_" in fields.name():
+                    if "_fid_" in fields.names():
                         i = fields.indexFromName("_fid_")
                         fields.remove(i)
                     _qgsfeaturestor.setFields(fields)
