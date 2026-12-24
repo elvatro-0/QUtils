@@ -38,6 +38,7 @@ class SettingsWidget(QWidget):
             if setting.settingsCanceled is not None:
                 self.cancelbutton.clickedBool.connect(setting.settingsCanceled.emit)
             setting.settingStaged.connect(self.starTitle)
+            setting.settingChanged.connect(self.starTitle)
 
         def newSection(widget: type[Settings]):
             section = widget.settingssection
