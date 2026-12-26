@@ -94,7 +94,9 @@ def createContextAndFeedback(showwidget = True, withtabs = False):
     feedback.finished.connect(lambda: loadLayers(context))
     if showwidget:
         FeedbackWidget(feedback, withtabs=withtabs)
+        updateThread(feedback).start()
         feedback.widget.show()
+        QgsApplication.processEvents()
     return context, feedback
 
 class PointerString(str):

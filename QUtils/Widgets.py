@@ -38,7 +38,8 @@ from qgis.PyQt.QtCore import(
     QByteArray,
     QRectF,
     QRect,
-    QThreadPool
+    QThreadPool,
+    QThread
 )
 from qgis.PyQt.QtGui import(
     QColor,
@@ -65,7 +66,7 @@ from qgis.PyQt.QtSvg import QSvgRenderer
 from html import escape
 from typing import Any, Literal, Callable
 from bisect import bisect_left
-import re
+import re, _thread, signal
 
 import QUtils
 from .Internal.ErrorHandling import PrettyExeceptions, FeedbackHook
@@ -93,6 +94,33 @@ __version__ = 1.1
 class Feedback(QgsProcessingFeedback):
     def __init__(self, *args, **kwargs):
         pass
+
+class updateThread(QThread):
+    SIGNAL = getattr(signal, "SIGBREAK", None) or signal.SIGUSR1
+    busy = False
+    def __init__(self, feedback: Feedback):
+        qgis = QgsApplication.instance()
+        super().__init__(qgis)
+        signal.signal(self.SIGNAL, self.update)
+        feedback.finished.connect(self.requestInterruption)
+        qgis.aboutToQuit.connect(self.stop)
+        self.finished.connect(self.deleteLater)
+
+    def run(self):
+        while not self.isInterruptionRequested():
+            self.msleep(100)
+            if not self.isInterruptionRequested():
+                _thread.interrupt_main(self.SIGNAL)
+    def stop(self):
+        self.requestInterruption()
+        self.wait()
+
+    @classmethod
+    def update(cls, *x):
+        if cls.busy: return None
+        cls.busy = True
+        try: QgsApplication.processEvents()
+        finally: cls.busy = False
 
 class Highlighter(QSyntaxHighlighter):
     startCount = pyqtSignal()
