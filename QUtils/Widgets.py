@@ -103,9 +103,13 @@ class updateThread(QThread):
         qgis = QgsApplication.instance()
         super().__init__(qgis)
         signal.signal(self.SIGNAL, self.update)
-        feedback.finished.connect(self.requestInterruption)
+        feedback.finished.connect(lambda *x: self.requestInterruption())
         qgis.aboutToQuit.connect(self.stop)
         self.finished.connect(self.deleteLater)
+
+    def requestInterruption(self):
+        if sip.isdeleted(self): return None
+        return super().requestInterruption()
 
     def run(self):
         while not self.isInterruptionRequested():
@@ -365,12 +369,14 @@ class FeedbackWidget(QWidget):
         self.elapsedappendstore = RangeLookup()
         self.use_elapsedtime = FeedbackWidgetSettings.ElapsedTime.setting()
         self.elapsedappend = SimpleTextEdit(self)
+        self.elapsedappend.hide()
         self.elapsedappend.DontUse = True
         if self.use_elapsedtime:
             self.elapsedappend = appendedSimpleTextEdit(self.log, lambda: round(self.elapsed.elapsed() / 1000, 2), appendkeystore=self.elapsedappendstore, readOnly=True)
         self.elapsedappendbutton = PushButton(squaresize, icon=QgsApplication.getThemeIcon("/propertyicons/temporal.svg"), tooltip="Elapsed Time (secs)")
         self.use_linenumbers = FeedbackWidgetSettings.LineNumbers.setting()
         self.linenumberappend = SimpleTextEdit(self)
+        self.linenumberappend.hide()
         self.linenumberappend.DontUse = True
         if self.use_linenumbers:
             self.linenumberappend = appendedSimpleTextEdit(self.log, self._linenumber, readOnly=True)
@@ -477,8 +483,8 @@ class FeedbackWidget(QWidget):
         self.tostartendpage.addLayout(self.tostartpage)
         self.tostartendpage.addLayout(self.toendpage)
         self.tostartendwidget.show()
-        QTimer.singleShot(0, self._updatetostartendbuffers)
         self.currenttab = self
+        QTimer.singleShot(0, self._updatetostartendbuffers)
         self.withtabs = withtabs
         self.tabname = tabname
         self.findline_save = ""

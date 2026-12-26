@@ -54,12 +54,16 @@ def raiseException(message: str):
     raise QgsProcessingException(message)
 
 #Non-dialog version
-def prettyMessage(skipfirstframe = False):
-    exc_type, exc_value, exc_tb = sys.exc_info()
+def prettyMessage(skipfirstframe = False, exc_info = None):
+    exc_type, exc_value, exc_tb = exc_info or sys.exc_info()
+    typename = ""
+    if exc_type is not None: typename = f"{exc_type.__name__}: "
+    valuestr = ""
+    if exc_value is not None: valuestr = typename + f"{str(exc_value)}\n"
     message = getMsg() + "\n"
     message += f"{'=♡'*35}=\n\n"
-    message += f"{exc_type.__name__}: {str(exc_value)}\n"
-    message += f"{'=♡'* int(len(f'{exc_type.__name__}: {str(exc_value)}') // 4)}\n\n"
+    message += f"{valuestr}\n"
+    message += f"{'=♡'* int(len(valuestr) // 4)}\n\n"
     message += "Traceback (most recent call last):\n"
     message += "".join(traceback.format_tb(exc_tb.tb_next if skipfirstframe else exc_tb))
     return message
@@ -160,7 +164,9 @@ def getQGIS_STACK_DIALOG():
 
 def QUtilsExceptHook(type, value, tb):
     if FEEDBACKHOOK is not None:
-        message = prettyMessage() if doPretty(value) else f"{type.__name__}: {value}\n{'=' * 35}=\n{''.join(traceback.format_exception(type, value, tb))}"
+        message = f"{type.__name__}: {value}\n{'=' * 35}=\n{''.join(traceback.format_exception(type, value, tb))}"
+        if doPretty(value):
+            message = prettyMessage(getattr(value, "prettyexception", None) is not None, (type, value, tb))
         FEEDBACKHOOK(message)
         return None
     utils.qgis_excepthook(type, value, tb)
