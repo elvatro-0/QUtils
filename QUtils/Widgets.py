@@ -83,6 +83,7 @@ from .Internal.BaseWidgets import(
     SimpleTextEdit
 )
 from .Storage import *
+from .Settings import FROM_SETTINGS, FeedbackWidgetSettings
 
 __author__ = "Roxanne Minerals"
 __version__ = 1.1
@@ -342,7 +343,8 @@ class Timer(QTimer):
 
 class FeedbackWidget(QWidget):
     """A mimic of the processing dialog's log, progress bar and cancel button, for use in the python console"""
-    def __init__(self, feedback: Feedback, parent = None, withtabs = False, tabname = "log"):
+    def __init__(self, feedback: Feedback, parent = None, withtabs: bool = FROM_SETTINGS[FeedbackWidgetSettings.WithTabs], tabname = "log"):
+        withtabs |= FROM_SETTINGS
         self.elapsed = QElapsedTimer()
         self.elapsed.start()
         parent = iface.mainWindow() if parent is None else parent
@@ -1112,7 +1114,7 @@ def newFeedbackTab(feedback: Feedback, tabname: str | None, barcolour: QColor = 
         return feedback, feedback.widget, None
     _widget = feedback.widget
     feedback = Feedback()
-    widget = FeedbackWidget(feedback, tabname=tabname)
+    widget = FeedbackWidget(feedback, withtabs=False, tabname=tabname)
     if not wrap: widget._setWrap()
     widget.barpalette.setColor(QPalette.ColorRole.Base, barcolour)
     widget.barpalette.setColor(QPalette.ColorRole.Text, bartextcolour)

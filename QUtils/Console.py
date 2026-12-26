@@ -86,7 +86,7 @@ def loadLayer(layer: str | QgsMapLayer, name: str = None, context: QgsProcessing
     if name: layer.setName(name)
     return QgsProject.instance().addMapLayer(layer)
 
-def createContextAndFeedback(showwidget = True, withtabs = False):
+def createContextAndFeedback(showwidget = True, withtabs: bool = FROM_SETTINGS[FeedbackWidgetSettings.WithTabs]):
     context = QgsProcessingContext()
     context.setProject(QgsProject.instance())
     feedback = Feedback()

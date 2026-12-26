@@ -159,6 +159,15 @@ class BaseSettingsWidget:
     def __init__(self):
         if self.tooltip: self.setToolTip(self.tooltip)
 
+class BaseCheckBoxSection(QGridLayout):
+    sectionname: str
+    setcollapsed: bool = True
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.settings = [setting() for setting in self.settings]
+        for i, setting in enumerate(self.settings):
+            self.addWidget(setting, i // 4, i % 4)
+
 class BaseCheckBox(QCheckBox, BaseSettingsWidget):
     settingslabel: str
     settingstype = bool
@@ -169,13 +178,8 @@ class BaseCheckBox(QCheckBox, BaseSettingsWidget):
         self.bind(self.setChecked, self.toggled)
 
 @ClassSection
-class GenericProcessingSettings(QHBoxLayout):
+class GenericProcessingSettings(BaseCheckBoxSection):
     sectionname = "General Processing Settings"
-    def __init__(self, parent):
-        super().__init__(parent)
-        self.settings = [setting() for setting in self.settings]
-        for setting in self.settings:
-            self.addWidget(setting)
 
     class PrintFeedback(BaseCheckBox, Settings):
         settingskey = "Processing/Generic/Print_Feedback"
@@ -183,15 +187,20 @@ class GenericProcessingSettings(QHBoxLayout):
         settingsdefault = True
         tooltip = "The default PrintFeedback value for all Processing Methods"
 
+@ClassSection
+class FeedbackWidgetSettings(BaseCheckBoxSection):
+    sectionname = "Feedback Widget Settings"
+
+    class WithTabs(BaseCheckBox, Settings):
+        settingskey = "Feedback_Widget_Settings/With_Tabs"
+        settingslabel= "With Tabs"
+        settingsdefault = False
+        tooltip = "The default value for FeedbackWidget's withtabs argument"
 
 @ClassSection
-class FeatureProcessingSettings(QHBoxLayout):
+class FeatureProcessingSettings(BaseCheckBoxSection):
     sectionname = "Feature Processing"
-    def __init__(self, parent):
-        super().__init__(parent)
-        self.settings = [setting() for setting in self.settings]
-        for setting in self.settings:
-            self.addWidget(setting, 1)
+    setcollapsed = False
 
     class FeatureIdReturn(BaseCheckBox, Settings):
         settingskey = "Feature_Id_Return"
@@ -426,5 +435,6 @@ __all__ = [
     "PrettyErrorHandling",
     "FeatureProcessingSettings",
     "ColourSettings",
-    "GenericProcessingSettings"
+    "GenericProcessingSettings",
+    "FeedbackWidgetSettings"
 ]
