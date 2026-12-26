@@ -9,7 +9,7 @@ from QUtils.Internal.BaseWidgets import PushButton
 
 
 @ClassSection
-class GenericProcessingSettings(BaseCheckBoxSection):
+class BaseProcessingSettings(BaseCheckBoxSection):
     sectionname = "General Processing Settings"
     setcollapsed = False
 
@@ -30,25 +30,25 @@ class FeatureProcessingSettings(BaseCheckBoxSection):
     sectionname = "Feature Processing"
 
     class FeatureIdReturn(BaseCheckBox, Settings):
-        settingskey = "Feature_Id_Return"
+        settingskey = "Feature_Processing/Feature_Id_Return"
         settingslabel = "Feature Id Return"
         settingsdefault = False
         tooltip = "The default value for all FeatureProcessing container-construction's featureIdReturn flag"
 
     class ConnectFeatures(BaseCheckBox, Settings):
-        settingskey = "Connected_Features"
+        settingskey = "Feature_Processing/Connected_Features"
         settingslabel = "Connected Features"
         settingsdefault = False
         tooltip = "The default value for all FeatureProcessings (cursor and container construction) connectfeatures flag"
 
     class MaintainContainer(BaseCheckBox, Settings):
-        settingskey = "FP_Maintain_Container"
+        settingskey = "Feature_Processing/Maintain_Container"
         settingslabel = "Maintain Container"
         settingsdefault = False
         tooltip = "The default maintaincontainer argument when creating a FeatureProcessing through VectorProcessing.Features()"
 
     class BulkBufferUpdate(BaseCheckBox, Settings):
-        settingskey =  "FP_Bulk_Buffer_update"
+        settingskey =  "Feature_Processing/Bulk_Buffer_update"
         settingslabel = "Bulk Buffer Updating"
         settingsdefault = False
         tooltip = "The default value for all FeatureProcessings (cursor and container construction) BulkBufferUpdate flag"
@@ -79,7 +79,7 @@ class FeedbackWidgetSettings(BaseCheckBoxSection):
         settingskey = "Feedback_Widget_Settings/Line_Number"
         settingslabel = "Line Numbers"
         settingsdefault = True
-        tooltip = "If FeedbackWidget should create and push to an Line Numbers gutter widget"
+        tooltip = "If FeedbackWidget should create and push to a Line Numbers gutter widget"
 
 class PrettyErrorHandling(QVBoxLayout, Settings):
     settingskey = "Pretty_Error_Handling"
@@ -184,7 +184,7 @@ class ColourSettings(QVBoxLayout):
 
     @IgnoreGlobalOverides
     class ShownSetting(Settings):
-        settingskey = "ColourSettings_Shown_Setting"
+        settingskey = "Colour_Settings/Shown_Setting"
         settingsisUI = False
         settingsdefault = 0
         settingstype = int
@@ -192,37 +192,37 @@ class ColourSettings(QVBoxLayout):
 
     class FeedbackWidgetBarColour(ColourPickerBase, Settings):
         settingslabel = "Fb Bar Colour"
-        settingskey = "ColourSettings_Feedback_Widget_Bar_Colour"
+        settingskey = "Colour_Settings/Feedback_Widget_Progress_Bar/Bar_Colour"
         settingsdefault = "#965ec4"
         buttontooltip = "Feedback Widgets Progress Bar Colour"
 
     class FeedbackWidgetBarTextColour(ColourPickerBase, Settings):
         settingslabel = "Fb Bar Text Colour"
-        settingskey = "ColourSettings_Feedback_Widget_Bar_Text_Colour"
+        settingskey = "Colour_Settings/Feedback_Widget_Progress_Bar/Text_Colour"
         settingsdefault = "#1d1d1d"
         buttontooltip = "Feedback Widgets Progress Bar Text Colour"
 
     class PeakAsciiTabBarColour(ColourPickerBase, Settings):
         settingslabel = "Peak Tab Bar Colour"
-        settingskey = "ColourSettings_Peak_Ascii_Tab_Bar_Colour"
+        settingskey = "Colour_Settings/Peak_Ascii_Tab_Bar/Colour"
         settingsdefault = "#5f095f"
         buttontooltip = "RasterProcessings Peak Ascii Output-Tabs Bar Colour"
 
     class PeakAsciiTabBarTextColour(ColourPickerBase, Settings):
         settingslabel = "Peak Tab Bar Text Colour"
-        settingskey = "ColourSettings_Peak_Ascii_Tab_Bar_Text_Colour"
+        settingskey = "Colour_Settings/Peak_Ascii_Tab_Bar/Text_Colour"
         settingsdefault = "#ececec"
         buttontooltip = "RasterProcessings Peak Ascii Output-Tabs Bar Text Colour"
 
     class TCSAsciiTabBarColour(ColourPickerBase, Settings):
         settingslabel = "TCS Tab Bar Colour"
-        settingskey = "ColourSettings_TCS_Ascii_Tab_Bar_Colour"
+        settingskey = "Colour_Settings/TCS_Ascii_Tab_Bar/Colour"
         settingsdefault = "#5f095f"
         buttontooltip = "TopographicCrossSections Ascii Output-Tabs Bar Colour"
 
     class TCSAsciiTabBarTextColour(ColourPickerBase, Settings):
         settingslabel = "TCS Tab Bar Text Colour"
-        settingskey = "ColourSettings_TCS_Ascii_Tab_Bar_Text_Colour"
+        settingskey = "Colour_Settings/TCS_Ascii_Tab_Bar/Text_Colour"
         settingsdefault = "#ececec"
         buttontooltip = "TopographicCrossSections Ascii Output-Tabs Bar Text Colour"
 
@@ -233,6 +233,6 @@ __all__ = [
     "PrettyErrorHandling",
     "FeatureProcessingSettings",
     "ColourSettings",
-    "GenericProcessingSettings",
+    "BaseProcessingSettings",
     "FeedbackWidgetSettings"
 ]

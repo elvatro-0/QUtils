@@ -78,7 +78,7 @@ from .QVariantHook import installPointerString
 from .Internal.Legacy import ListSlicer
 from .Storage import *
 from .Settings import *
-PrintFeedback = GenericProcessingSettings.PrintFeedback
+PrintFeedback = BaseProcessingSettings.PrintFeedback
 
 
 __author__ = "Roxanne Minerals"
@@ -360,7 +360,7 @@ class BaseLayerProcesser(FlexibleMapLayer):
         self.context.addLayerToLoadOnCompletion(self, QgsProcessingContext.LayerDetails(output_name, self.context.project()))
         return self
 
-    def loadLayer(self, complete: bool = FROM_SETTINGS[GenericProcessingSettings.CompleteOnLoadLayer]):
+    def loadLayer(self, complete: bool = FROM_SETTINGS[BaseProcessingSettings.CompleteOnLoadLayer]):
         complete |= FROM_SETTINGS
         self.context.project().addMapLayer(self.forceMapLayer())
         if complete and isinstance(self.feedback, Feedback):
