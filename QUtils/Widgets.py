@@ -363,9 +363,17 @@ class FeedbackWidget(QWidget):
         self.currentlog = self.log
         self.getCurrentLog = lambda: self.currentlog
         self.elapsedappendstore = RangeLookup()
-        self.elapsedappend = appendedSimpleTextEdit(self.log, lambda: round(self.elapsed.elapsed() / 1000, 2), appendkeystore=self.elapsedappendstore, readOnly=True)
+        self.use_elapsedtime = FeedbackWidgetSettings.ElapsedTime.setting()
+        self.elapsedappend = SimpleTextEdit(self)
+        self.elapsedappend.DontUse = True
+        if self.use_elapsedtime:
+            self.elapsedappend = appendedSimpleTextEdit(self.log, lambda: round(self.elapsed.elapsed() / 1000, 2), appendkeystore=self.elapsedappendstore, readOnly=True)
         self.elapsedappendbutton = PushButton(squaresize, icon=QgsApplication.getThemeIcon("/propertyicons/temporal.svg"), tooltip="Elapsed Time (secs)")
-        self.linenumberappend = appendedSimpleTextEdit(self.log, self._linenumber, readOnly=True)
+        self.use_linenumbers = FeedbackWidgetSettings.LineNumbers.setting()
+        self.linenumberappend = SimpleTextEdit(self)
+        self.linenumberappend.DontUse = True
+        if self.use_linenumbers:
+            self.linenumberappend = appendedSimpleTextEdit(self.log, self._linenumber, readOnly=True)
         self.linenumberappendbutton = PushButton(squaresize, icon=lineNumberIcon(), tooltip="Line Numbers")
         self.linefinder = LineFinderWidget(self.log, self.elapsedappendstore, self, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint, dragable=True, roundness=(10, 10))
         logpalette = QPalette()
@@ -412,7 +420,8 @@ class FeedbackWidget(QWidget):
         self.loading.hide()
         self.iswrap = not FeedbackWidgetSettings.WrapText.setting()
         self._setWrap()
-        print(self.iswrap)
+        if not self.use_elapsedtime: self.elapsedappendbutton.hide()
+        if not self.use_linenumbers: self.linenumberappendbutton.hide()
         self._widget = self
         self.bottom = QHBoxLayout()
         self._bottom = QHBoxLayout()
@@ -572,6 +581,7 @@ class FeedbackWidget(QWidget):
         self.bar.setPalette(self.barpalette)
         QgsApplication.processEvents()
     def _appendTextToggle(self, appendobj: appendedSimpleTextEdit):
+        if getattr(appendobj, "DontUse", False): return None
         currentVscrollbar = self.currentlog.verticalScrollBar()
         currentHscrollbar = self.currentlog.horizontalScrollBar()
         if appendobj is not self.currentlog:
