@@ -1472,7 +1472,8 @@ class RasterProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>>     Debug Methods     <<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def peak(self, bins: int, y_truncpercent: int = 100, minValue: float | None = None, maxValue: float | None = None, band: int = 1, showTable: bool = False, tabname: str = None):
+    def peak(self, bins: int, y_truncpercent: int = 100, minValue: float | None = None, maxValue: float | None = None, band: int = 1, showTable: bool = FROM_SETTINGS[RasterProcessingSettings.PeakShowTable], tabname: str = None):
+        showTable |= FROM_SETTINGS
         minValue: float = self.dataProvider().bandStatistics(band).minimumValue if minValue is None else minValue
         maxValue: float = self.dataProvider().bandStatistics(band).maximumValue if maxValue is None else maxValue
         binSizes = (maxValue - minValue) / bins

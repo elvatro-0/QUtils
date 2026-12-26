@@ -26,8 +26,18 @@ class BaseProcessingSettings(BaseCheckBoxSection):
         tooltip = "The default value for loadLayer's complete argument"
 
 @ClassSection
+class RasterProcessingSettings(BaseCheckBoxSection):
+    sectionname = "Raster Processing Settings"
+
+    class PeakShowTable(BaseCheckBox, Settings):
+        settingskey = "Processing/Raster/Peak_Show_Table"
+        settingslabel = "Peak shows table"
+        settingsdefault = False
+        tooltip = "The default value for Peak's showtable argument"
+
+@ClassSection
 class FeatureProcessingSettings(BaseCheckBoxSection):
-    sectionname = "Feature Processing"
+    sectionname = "Feature Processing Settings"
 
     class FeatureIdReturn(BaseCheckBox, Settings):
         settingskey = "Feature_Processing/Feature_Id_Return"
@@ -52,6 +62,16 @@ class FeatureProcessingSettings(BaseCheckBoxSection):
         settingslabel = "Bulk Buffer Updating"
         settingsdefault = False
         tooltip = "The default value for all FeatureProcessings (cursor and container construction) BulkBufferUpdate flag"
+
+@ClassSection
+class ConsoleSettings(BaseCheckBoxSection):
+    sectionname = "Console Scripting Settings"
+
+    class ShowWidget(BaseCheckBox, Settings):
+        settingskey = "Console_Settings/Show_Widget"
+        settingslabel = "Show Widget"
+        settingsdefault = True
+        tooltip = "The default value for createContextAndFeedback's showwidget argument"
 
 @ClassSection
 class FeedbackWidgetSettings(BaseCheckBoxSection):
@@ -234,5 +254,7 @@ __all__ = [
     "FeatureProcessingSettings",
     "ColourSettings",
     "BaseProcessingSettings",
-    "FeedbackWidgetSettings"
+    "FeedbackWidgetSettings",
+    "RasterProcessingSettings",
+    "ConsoleSettings"
 ]

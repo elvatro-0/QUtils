@@ -12,6 +12,7 @@ from pathlib import Path
 import traceback, sys
 
 from .Widgets import *
+from .Settings import ConsoleSettings
 
 __author__ = "Roxanne Minerals"
 __version__ = 1.1
@@ -86,7 +87,8 @@ def loadLayer(layer: str | QgsMapLayer, name: str = None, context: QgsProcessing
     if name: layer.setName(name)
     return QgsProject.instance().addMapLayer(layer)
 
-def createContextAndFeedback(showwidget = True, withtabs: bool = FROM_SETTINGS[FeedbackWidgetSettings.WithTabs]):
+def createContextAndFeedback(showwidget: bool = FROM_SETTINGS[ConsoleSettings.ShowWidget], withtabs: bool = FROM_SETTINGS[FeedbackWidgetSettings.WithTabs]):
+    showwidget |= FROM_SETTINGS
     context = QgsProcessingContext()
     context.setProject(QgsProject.instance())
     feedback = Feedback()
