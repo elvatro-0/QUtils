@@ -188,16 +188,6 @@ class GenericProcessingSettings(BaseCheckBoxSection):
         tooltip = "The default PrintFeedback value for all Processing Methods"
 
 @ClassSection
-class FeedbackWidgetSettings(BaseCheckBoxSection):
-    sectionname = "Feedback Widget Settings"
-
-    class WithTabs(BaseCheckBox, Settings):
-        settingskey = "Feedback_Widget_Settings/With_Tabs"
-        settingslabel= "With Tabs"
-        settingsdefault = False
-        tooltip = "The default value for FeedbackWidget's withtabs argument"
-
-@ClassSection
 class FeatureProcessingSettings(BaseCheckBoxSection):
     sectionname = "Feature Processing"
     setcollapsed = False
@@ -225,6 +215,16 @@ class FeatureProcessingSettings(BaseCheckBoxSection):
         settingslabel = "Bulk Buffer Updating"
         settingsdefault = False
         tooltip = "The default value for all FeatureProcessings (cursor and container construction) BulkBufferUpdate flag"
+
+@ClassSection
+class FeedbackWidgetSettings(BaseCheckBoxSection):
+    sectionname = "Feedback Widget Settings"
+
+    class WithTabs(BaseCheckBox, Settings):
+        settingskey = "Feedback_Widget_Settings/With_Tabs"
+        settingslabel= "With Tabs"
+        settingsdefault = False
+        tooltip = "The default value for FeedbackWidget's withtabs argument"
 
 class PrettyErrorHandling(QVBoxLayout, Settings):
     settingskey = "Pretty_Error_Handling"
