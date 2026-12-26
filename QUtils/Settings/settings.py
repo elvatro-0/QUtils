@@ -169,6 +169,22 @@ class BaseCheckBox(QCheckBox, BaseSettingsWidget):
         self.bind(self.setChecked, self.toggled)
 
 @ClassSection
+class GenericProcessingSettings(QHBoxLayout):
+    sectionname = "General Processing Settings"
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.settings = [setting() for setting in self.settings]
+        for setting in self.settings:
+            self.addWidget(setting)
+
+    class PrintFeedback(BaseCheckBox, Settings):
+        settingskey = "Processing/Generic/Print_Feedback"
+        settingslabel = "Print Feedback"
+        settingsdefault = True
+        tooltip = "The default PrintFeedback value for all Processing Methods"
+
+
+@ClassSection
 class FeatureProcessingSettings(QHBoxLayout):
     sectionname = "Feature Processing"
     def __init__(self, parent):
@@ -409,5 +425,6 @@ __all__ = [
     "GlobalDefaultValues",
     "PrettyErrorHandling",
     "FeatureProcessingSettings",
-    "ColourSettings"
+    "ColourSettings",
+    "GenericProcessingSettings"
 ]

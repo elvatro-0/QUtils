@@ -78,6 +78,7 @@ from .QVariantHook import installPointerString
 from .Internal.Legacy import ListSlicer
 from .Storage import *
 from .Settings import *
+PrintFeedback = GenericProcessingSettings.PrintFeedback
 
 
 __author__ = "Roxanne Minerals"
@@ -130,8 +131,9 @@ def NewFields(fields: tuple[str, str | QtCore.QMetaType.Type] | list[tuple[str, 
 
 #if deep layer cloning already existed, this would be much simpler... ~⪖ ‸⪕~
 @PrettyExeceptions
-def CloneLayer(layer: QgsMapLayer | QgsVectorLayer | QgsRasterLayer | str, context: QgsProcessingContext, feedback: QgsProcessingFeedback, printfeedback: bool = True) -> QgsVectorLayer | QgsRasterLayer:
+def CloneLayer(layer: QgsMapLayer | QgsVectorLayer | QgsRasterLayer | str, context: QgsProcessingContext, feedback: QgsProcessingFeedback, printfeedback: bool = FROM_SETTINGS[PrintFeedback]) -> QgsVectorLayer | QgsRasterLayer:
     """Deep cloning returning a new layer"""
+    printfeedback |= FROM_SETTINGS
     if isinstance(layer, str):
         if not is_pointerStr(layer, context):
             raise QgsProcessingException("input layer str is not layer pointer string.")
@@ -382,7 +384,8 @@ class BaseLayerProcesser(FlexibleMapLayer):
         if forruns > 0: self.RETURN_CLS = (self.RETURN_CLS[0], forruns - 1)
         return cls(input_pointer, self.context, self.feedback, *tuple(argslist), **kwargs)
 
-    def run(self, algorname:str | QgsProcessingAlgorithm, parameters: dict[str, object], output: str | int = 0, printfeedback: bool = True, chain = False, *args, **kwargs):
+    def run(self, algorname:str | QgsProcessingAlgorithm, parameters: dict[str, object], output: str | int = 0, printfeedback: bool = FROM_SETTINGS[PrintFeedback], chain = False, *args, **kwargs):
+        printfeedback |= FROM_SETTINGS
         if self.feedback.isCanceled(): raise QgsProcessingException("Cancelled")
         _output = self.ProcessingOutput(
             processing.run(
@@ -403,7 +406,7 @@ class BaseLayerProcesser(FlexibleMapLayer):
             return _output["output"]
         return self.newLayerObject(_output, *args, **kwargs)
 
-    def Clone(self, printfeedback: bool = True):
+    def Clone(self, printfeedback: bool = FROM_SETTINGS[PrintFeedback]):
         return self.newLayerObject(CloneLayer(self, self.context, self.feedback, printfeedback).id())
 
 #========================================================================================================#
@@ -461,7 +464,8 @@ class VectorProcessing(BaseLayerProcesser):
     #>>>>>>>>>>>>>>>>     Layer Methods     <<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
 
-    def layer_Slicer(self, input_slice: tuple[Union[list[int], None], Union[tuple[int, int], list[tuple[int, int]], None], Union[list[int], list[tuple[int, int]], None]], printfeedback=True):
+    def layer_Slicer(self, input_slice: tuple[Union[list[int], None], Union[tuple[int, int], list[tuple[int, int]], None], Union[list[int], list[tuple[int, int]], None]], printfeedback=FROM_SETTINGS[PrintFeedback]):
+        printfeedback |= FROM_SETTINGS
         self.feedback.pushInfo(f"Result: layerFeatures_Slicer: {str(self)}") if printfeedback else None
         return self.newLayerObject(ListSlicer(self, input_slice, self.feedback, self.context))
 
@@ -579,7 +583,7 @@ class VectorProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>    Native Processes    <<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def fixGeometries(self, method: int = 1, output="TEMPORARY_OUTPUT", printfeedback=True):
+    def fixGeometries(self, method: int = 1, output="TEMPORARY_OUTPUT", printfeedback=FROM_SETTINGS[PrintFeedback]):
         """
         Native Fix geometries Process \n
         :param method: Repair method: \n
@@ -596,7 +600,7 @@ class VectorProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def Dissolve(self, field: QgsFields = [], separate_disjoint: bool = False, output="TEMPORARY_OUTPUT", printfeedback=True):
+    def Dissolve(self, field: QgsFields = [], separate_disjoint: bool = False, output="TEMPORARY_OUTPUT", printfeedback=FROM_SETTINGS[PrintFeedback]):
         """
         Native Dissolve Process \n
         :param field: QgsFields list of attributes | Blank list will dissolve all atrtibute fields
@@ -613,7 +617,7 @@ class VectorProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def Smooth(self, iterations:int = 1, offset: float = 0.5, max_angle: float = 180, output="TEMPORARY_OUTPUT", printfeedback=True):
+    def Smooth(self, iterations:int = 1, offset: float = 0.5, max_angle: float = 180, output="TEMPORARY_OUTPUT", printfeedback=FROM_SETTINGS[PrintFeedback]):
         """
         Native Smooth geometry process
         """
@@ -627,7 +631,7 @@ class VectorProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def FieldCalculator(self, field_name: str, field_type: int, formula: str, field_length: int = 0, field_precision: int = 0, output="TEMPORARY_OUTPUT", printfeedback=True):
+    def FieldCalculator(self, field_name: str, field_type: int, formula: str, field_length: int = 0, field_precision: int = 0, output="TEMPORARY_OUTPUT", printfeedback=FROM_SETTINGS[PrintFeedback]):
         return  self.run(
             "native:fieldcalculator", {
                 'INPUT':"__self__",
@@ -640,7 +644,7 @@ class VectorProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def saveFeatures(self, output: str, layer_name: str, datasource_options: str = "", layer_options: str = "", action_on_existing_file: int = 0, printfeedback=True):
+    def saveFeatures(self, output: str, layer_name: str, datasource_options: str = "", layer_options: str = "", action_on_existing_file: int = 0, printfeedback=FROM_SETTINGS[PrintFeedback]):
         _return = self.run(
             "native:savefeatures", {
                 'INPUT':"__self__",
@@ -664,7 +668,7 @@ class VectorProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>    Custom Processes    <<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def RingBuffer(self, diameter: float, rings: int, invert: bool = False, segments: int = 16, printfeedback=True):
+    def RingBuffer(self, diameter: float, rings: int, invert: bool = False, segments: int = 16, printfeedback=FROM_SETTINGS[PrintFeedback]):
         """
         Creates a multi-ring buffer with overlap logic based on a generated Class field \n
         NOTE: Does not preserve attributes. Creates new CLASS Field. \n
@@ -675,6 +679,7 @@ class VectorProcessing(BaseLayerProcesser):
         :param segments: Number of line segments to approximate a quarter circle when creating rounded offsets
         :return: VectorProcessing(FlexibleVectorLayer) Object
         """
+        printfeedback |= FROM_SETTINGS
 
         ringsize = diameter / 2 / rings
         geomlist = []
@@ -773,7 +778,7 @@ class VectorProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>    Layer Type Conversion    <<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def Rasterise(self, field:str, burn:float = 0, use_Z:bool = False, units:int = 1, width:float = 30, height:float = 30, extent:str = None, nodata:float = 0, creation_options:str = None, data_type:int = 5, init:float = None, invert:bool = False, extra:str = '', output = "TEMPORARY_OUTPUT", printfeedback=True):
+    def Rasterise(self, field:str, burn:float = 0, use_Z:bool = False, units:int = 1, width:float = 30, height:float = 30, extent:str = None, nodata:float = 0, creation_options:str = None, data_type:int = 5, init:float = None, invert:bool = False, extra:str = '', output = "TEMPORARY_OUTPUT", printfeedback=FROM_SETTINGS[PrintFeedback]):
         """
         GDAL rasterize Process \n
         :param field: Attribute field used to assign pixel values.
@@ -1706,7 +1711,7 @@ class RasterProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>    Native Processes    <<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def ClipRasterByMaskLayer(self, mask:str, source_crs:QgsCoordinateReferenceSystem = None, target_crs:QgsCoordinateReferenceSystem = None, target_extent:str = None, nodata:float = None, alpha_band:bool = False, crop_to_cutline:bool = True, keep_resolution:bool = False, set_resolution:bool = False, x_resolution:float = None, y_resolution:float = None, multithreading:bool = False, creation_options:str = None, data_type:int = 0, extra='', output = "TEMPORARY_OUTPUT", printfeedback=True):
+    def ClipRasterByMaskLayer(self, mask:str, source_crs:QgsCoordinateReferenceSystem = None, target_crs:QgsCoordinateReferenceSystem = None, target_extent:str = None, nodata:float = None, alpha_band:bool = False, crop_to_cutline:bool = True, keep_resolution:bool = False, set_resolution:bool = False, x_resolution:float = None, y_resolution:float = None, multithreading:bool = False, creation_options:str = None, data_type:int = 0, extra='', output = "TEMPORARY_OUTPUT", printfeedback=FROM_SETTINGS[PrintFeedback]):
         """
         GDAL Clip raster by mask layer process \n
         :param mask: Pointer string of the mask layer (vector or raster).
@@ -1748,7 +1753,7 @@ class RasterProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def ClipRasterByExtent(self, clipping_extent:str, override_crs:bool = False, nodata:float = 0, creation_options:str = None, data_type:int = 0, extra='', output="TEMPORARY_OUTPUT", printfeedback=True):
+    def ClipRasterByExtent(self, clipping_extent:str, override_crs:bool = False, nodata:float = 0, creation_options:str = None, data_type:int = 0, extra='', output="TEMPORARY_OUTPUT", printfeedback=FROM_SETTINGS[PrintFeedback]):
         """
         GDAL Clip raster by extent process \n
         :param clipping_extent: Extent string "xmin,xmax,ymin,ymax" defining the output raster bounds.
@@ -1773,7 +1778,7 @@ class RasterProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def RasterCalc(self, layers: list, expression: str, extent: str | QgsRectangle = None, cell_size: float = None, crs: str | QgsCoordinateReferenceSystem = None, creation_options: str = None, output = 'TEMPORARY_OUTPUT', printfeedback=True):
+    def RasterCalc(self, layers: list, expression: str, extent: str | QgsRectangle = None, cell_size: float = None, crs: str | QgsCoordinateReferenceSystem = None, creation_options: str = None, output = 'TEMPORARY_OUTPUT', printfeedback=FROM_SETTINGS[PrintFeedback]):
         """
         Native Raster calculator process
         """
@@ -1789,7 +1794,7 @@ class RasterProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def FillNoData(self, fill_value: float, band: int = 1, creation_options: str = None, output = 'TEMPORARY_OUTPUT', printfeedback=True):
+    def FillNoData(self, fill_value: float, band: int = 1, creation_options: str = None, output = 'TEMPORARY_OUTPUT', printfeedback=FROM_SETTINGS[PrintFeedback]):
         """
         Native Fill NoData cells process
         """
@@ -1803,7 +1808,7 @@ class RasterProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def Merge(self, input: str | list[str], nodata_input: float, nodata_output: float, pct: bool = False, separate: bool = False, creation_options: str = None, extra: str = '', data_type: int = 5, output = 'TEMPORARY_OUTPUT', printfeedback=True):
+    def Merge(self, input: str | list[str], nodata_input: float, nodata_output: float, pct: bool = False, separate: bool = False, creation_options: str = None, extra: str = '', data_type: int = 5, output = 'TEMPORARY_OUTPUT', printfeedback=FROM_SETTINGS[PrintFeedback]):
         """
         GDAL Merge process
         """
@@ -1847,7 +1852,8 @@ class RasterProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>    Custom Processes    <<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def GradientMask(self, maskvalue: float, band: int = 1, slopeangle: float = 0.5, printfeedback=True):
+    def GradientMask(self, maskvalue: float, band: int = 1, slopeangle: float = 0.5, printfeedback=FROM_SETTINGS[PrintFeedback]):
+        printfeedback |= FROM_SETTINGS
         self.feedback.setProgress(0) if printfeedback else None
         extent: QgsRectangle = self.extent()
         crs: QgsCoordinateReferenceSystem = self.crs()
@@ -1897,7 +1903,7 @@ class RasterProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>    Layer Type Conversion    <<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def Vectorise(self, raster_band: int = 1, field_name: str = 'VALUE', output="TEMPORARY_OUTPUT", printfeedback=True) -> VectorProcessing:
+    def Vectorise(self, raster_band: int = 1, field_name: str = 'VALUE', output="TEMPORARY_OUTPUT", printfeedback=FROM_SETTINGS[PrintFeedback]) -> VectorProcessing:
         """
         Native Raster pixels to polygons Process \n
         :param raster_band: Raster band index to convert.

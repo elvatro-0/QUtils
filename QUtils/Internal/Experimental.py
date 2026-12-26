@@ -13,7 +13,8 @@ from QUtils.Processing import *
 class VectorProcessing_Experimental(VectorProcessing):
 
     @PrettyExeceptions
-    def longestPath(self, startingcoord: QgsPointXY, printfeedback = True):
+    def longestPath(self, startingcoord: QgsPointXY, printfeedback: bool = FROM_SETTINGS[PrintFeedback]):
+        printfeedback |= FROM_SETTINGS
         clone = self.Features(maintaincontainer=False)
         clone.setFeatureIdReturn(True)
         clone.startEditing()
