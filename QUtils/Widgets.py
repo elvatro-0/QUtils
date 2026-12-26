@@ -410,7 +410,9 @@ class FeedbackWidget(QWidget):
         self.loading = QLabel("searching...")
         self.loading.setFixedWidth(70)
         self.loading.hide()
-        self.iswrap = True
+        self.iswrap = not FeedbackWidgetSettings.WrapText.setting()
+        self._setWrap()
+        print(self.iswrap)
         self._widget = self
         self.bottom = QHBoxLayout()
         self._bottom = QHBoxLayout()

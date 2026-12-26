@@ -360,9 +360,10 @@ class BaseLayerProcesser(FlexibleMapLayer):
         self.context.addLayerToLoadOnCompletion(self, QgsProcessingContext.LayerDetails(output_name, self.context.project()))
         return self
 
-    def loadLayer(self, finish = False):
+    def loadLayer(self, complete: bool = FROM_SETTINGS[GenericProcessingSettings.CompleteOnLoadLayer]):
+        complete |= FROM_SETTINGS
         self.context.project().addMapLayer(self.forceMapLayer())
-        if finish and isinstance(self.feedback, Feedback):
+        if complete and isinstance(self.feedback, Feedback):
             self.feedback.complete()
         return self
 

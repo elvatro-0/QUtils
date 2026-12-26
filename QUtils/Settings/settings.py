@@ -2,7 +2,7 @@
 
 from qgis.core import QgsSettings
 from qgis.PyQt import sip
-from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout, QCheckBox, QRadioButton, QButtonGroup, QGridLayout
+from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout, QCheckBox, QRadioButton, QButtonGroup, QGridLayout, QWidget
 from qgis.PyQt.QtGui import QPalette, QColor
 from qgis.PyQt.QtCore import Qt, pyqtSignal, pyqtBoundSignal, QTimer, QSize, QObject
 from typing import Any, Callable, overload, Protocol, Final
@@ -167,6 +167,9 @@ class BaseCheckBoxSection(QGridLayout):
         self.settings = [setting() for setting in self.settings]
         for i, setting in enumerate(self.settings):
             self.addWidget(setting, i // 4, i % 4)
+        if self.settings:
+            for i in range(1, self.count() % 4 + 1):
+                self.addWidget(QWidget(), self.rowCount() - 1, 4 - i)
 
 class BaseCheckBox(QCheckBox, BaseSettingsWidget):
     settingslabel: str
@@ -180,6 +183,7 @@ class BaseCheckBox(QCheckBox, BaseSettingsWidget):
 @ClassSection
 class GenericProcessingSettings(BaseCheckBoxSection):
     sectionname = "General Processing Settings"
+    setcollapsed = False
 
     class PrintFeedback(BaseCheckBox, Settings):
         settingskey = "Processing/Generic/Print_Feedback"
@@ -187,10 +191,15 @@ class GenericProcessingSettings(BaseCheckBoxSection):
         settingsdefault = True
         tooltip = "The default PrintFeedback value for all Processing Methods"
 
+    class CompleteOnLoadLayer(BaseCheckBox, Settings):
+        settingskey = "Processing/Generic/Complete_On_Load_Layer"
+        settingslabel = "Complete on loadLayer"
+        settingsdefault = False
+        tooltip = "The default value for loadLayer's complete argument"
+
 @ClassSection
 class FeatureProcessingSettings(BaseCheckBoxSection):
     sectionname = "Feature Processing"
-    setcollapsed = False
 
     class FeatureIdReturn(BaseCheckBox, Settings):
         settingskey = "Feature_Id_Return"
@@ -222,9 +231,15 @@ class FeedbackWidgetSettings(BaseCheckBoxSection):
 
     class WithTabs(BaseCheckBox, Settings):
         settingskey = "Feedback_Widget_Settings/With_Tabs"
-        settingslabel= "With Tabs"
+        settingslabel = "With Tabs"
         settingsdefault = False
         tooltip = "The default value for FeedbackWidget's withtabs argument"
+
+    class WrapText(BaseCheckBox, Settings):
+        settingskey = "Feedback_Widget_Settings/Wrap_Text"
+        settingslabel = "Wrap Text"
+        settingsdefault = True
+        tooltip = "The default text wrapping mode for FeedbackWidget's main log"
 
 class PrettyErrorHandling(QVBoxLayout, Settings):
     settingskey = "Pretty_Error_Handling"
