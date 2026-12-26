@@ -50,6 +50,7 @@ class SettingsWidget(QWidget):
                 if isinstance(section, str):
                     setting = self.registeredsettings[widget.settingskey]
                     collapsebox = self.registeredsettings_sections[sectionname]
+                    collapsebox._layout.settings.append(setting)
                     collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", setting)
                     connect(setting, collapsebox)
                 return None
@@ -67,6 +68,7 @@ class SettingsWidget(QWidget):
                 collapsebox._layout = QFormLayout(collapsebox)
                 collapsebox._layout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
                 setting = self.registeredsettings[widget.settingskey]
+                collapsebox._layout.settings = [setting]
                 collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", setting)
                 connect(setting, collapsebox)
 
