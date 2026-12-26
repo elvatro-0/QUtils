@@ -1133,7 +1133,7 @@ def newFeedbackTab(feedback: Feedback, tabname: str | None, barcolour: QColor = 
     _widget = feedback.widget
     feedback = Feedback()
     widget = FeedbackWidget(feedback, withtabs=False, tabname=tabname)
-    if not wrap: widget._setWrap()
+    if wrap != widget.iswrap: widget._setWrap()
     widget.barpalette.setColor(QPalette.ColorRole.Base, barcolour)
     widget.barpalette.setColor(QPalette.ColorRole.Text, bartextcolour)
     widget.bar.setPalette(widget.barpalette)
