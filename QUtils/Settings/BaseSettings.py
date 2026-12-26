@@ -179,10 +179,10 @@ class BaseCheckBoxSection(QGridLayout):
         super().__init__(parent)
         self.settings = [setting() for setting in self.settings]
         if not self.settings: return None
+        for column in range(4):
+            self.setColumnStretch(column, 1)
         for i, setting in enumerate(self.settings):
             self.addWidget(setting, i // 4, i % 4)
-        for i in range(1, self.count() % 4 + 1):
-            self.addWidget(QWidget(), self.rowCount() - 1, 4 - i)
 
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>>>>>  Base Widgets  <<<<<<<<<<<<<<<<<<<<#
