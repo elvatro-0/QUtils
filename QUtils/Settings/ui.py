@@ -34,11 +34,14 @@ class SettingsWidget(QWidget):
         self.registeredsettings: dict[str, Settings] = {}
         self.registeredsettings_sections: dict[str | type, QgsCollapsibleGroupBox] = {}
 
-        def connect(setting: Settings):
+        def connect(setting: Settings, section: QgsCollapsibleGroupBox = None):
             if setting.settingsCanceled is not None:
                 self.cancelbutton.clickedBool.connect(setting.settingsCanceled.emit)
             setting.settingStaged.connect(self.starTitle)
             setting.settingChanged.connect(self.starTitle)
+            if section is not None:
+                setting.settingStaged.connect(lambda *x, s=section: self.starSection(section))
+                setting.settingChanged.connect(lambda *x, s=section: self.starSection(section))
 
         def newSection(widget: type[Settings]):
             section = widget.settingssection
@@ -48,6 +51,7 @@ class SettingsWidget(QWidget):
                     setting = self.registeredsettings[widget.settingskey]
                     collapsebox = self.registeredsettings_sections[sectionname]
                     collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", setting)
+                    connect(setting, collapsebox)
                 return None
             
             collapsebox = QgsCollapsibleGroupBox(sectionname)
@@ -58,12 +62,13 @@ class SettingsWidget(QWidget):
                 collapsebox._layout = section(collapsebox)
                 for setting in collapsebox._layout.settings:
                     self.registeredsettings[setting.settingskey] = setting
-                    connect(setting)
+                    connect(setting, collapsebox)
             else:
                 collapsebox._layout = QFormLayout(collapsebox)
                 collapsebox._layout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
                 setting = self.registeredsettings[widget.settingskey]
                 collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", setting)
+                connect(setting, collapsebox)
 
             collapsehook = getattr(collapsebox._layout, "collapsehook", None)
             if collapsehook is not None:
@@ -104,13 +109,14 @@ class SettingsWidget(QWidget):
             
             if not isinstance(widget.settingssection, type):
                 setting = widget()
-                connect(setting)
                 self.registeredsettings[widget.settingskey] = setting
                 rowargs = (f"<b>{widget.settingslabel}</b>", setting)
             if widget.settingssection is not None:
                 section = newSection(widget)
                 if section is None: continue
                 rowargs = (section,)
+            else:
+                connect(setting)
             self.box.addRow(*rowargs)
 
         self.messagebar = TopMessageWidget(raised=True, parent=self, roundness=(6, 6), colour="#263850", border="#252C36", stretch=10)
@@ -190,6 +196,13 @@ class SettingsWidget(QWidget):
             return None
         elif "●" not in self.windowTitle():
             self.setWindowTitle(f"● {self.windowTitle()}")
+
+    @staticmethod
+    def starSection(section: QgsCollapsibleGroupBox):
+        if not any([bool(setting.__class__ in Settings.getSettingsStaging().keys()) for setting in section._layout.settings]):
+            section.setTitle(section.title().removeprefix("● "))
+        elif "●" not in section.title():
+            section.setTitle(f"● {section.title()}")
 
     def resetSettings(self):
         for setting in self.registeredsettings.values():
