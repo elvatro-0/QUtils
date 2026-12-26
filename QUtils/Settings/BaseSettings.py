@@ -1,6 +1,6 @@
 from qgis.core import QgsSettings
 from qgis.PyQt import sip
-from qgis.PyQt.QtWidgets import QCheckBox, QGridLayout, QWidget
+from qgis.PyQt.QtWidgets import QCheckBox, QGridLayout
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtCore import pyqtSignal, pyqtBoundSignal, QTimer, QObject
 from typing import Any, Callable, overload, Protocol, Final
@@ -49,7 +49,7 @@ class Settings:
     settingskey: str
     settingslabel: str
     settingsdefault: Any
-    settingstype: type[Any]
+    settingstype: type[object]
     settingChanged: pyqtBoundSignal
     settingStaged: pyqtBoundSignal
     settingsCanceled: pyqtBoundSignal | None = None
@@ -161,12 +161,12 @@ class GlobalDefaultValues(QObject, Settings):
     settingsdefault = False
     settingstype = bool
     settingChanged = pyqtSignal(bool)
-    changeSignal = pyqtSignal(bool)
     settingsisUI = False
     def __init__(self, parent):
         super().__init__(parent)
         none = lambda x: None
-        self.bind(none, self.changeSignal)
+        none.connect = lambda *x: None
+        self.bind(none, none)
 
 #========================================================================================================#
 #---------------------------------------------Base Sections----------------------------------------------#
