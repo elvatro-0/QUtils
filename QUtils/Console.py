@@ -116,13 +116,15 @@ class SelectedLayers(list[QgsMapLayer]):
         for layer in super().__iter__():
             yield PointerString(layer.id())
 
-def currentLayers(asmap = False) -> SelectedLayers | list[QgsMapLayer]:
+def currentLayers(asmap: bool = FROM_SETTINGS[ConsoleSettings.AsMap]) -> SelectedLayers | list[QgsMapLayer]:
+    asmap |= FROM_SETTINGS
     if asmap: return iface.layerTreeView().selectedLayers()
     return SelectedLayers(iface.layerTreeView().selectedLayers())
-def currentLayer(asmap = False) -> PointerString | QgsMapLayer:
+def currentLayer(asmap: bool = FROM_SETTINGS[ConsoleSettings.AsMap]) -> PointerString | QgsMapLayer:
     return currentLayers(asmap)[0]
 
-def mapLayersByName(name: str, asmap = False):
+def mapLayersByName(name: str, asmap: bool = FROM_SETTINGS[ConsoleSettings.AsMap]):
+    asmap |= FROM_SETTINGS
     layers = QgsProject.instance().layerStore().mapLayersByName(name)
     if not asmap: layers = SelectedLayers(layers)
     if not layers: return None
@@ -130,7 +132,7 @@ def mapLayersByName(name: str, asmap = False):
     return layers
 
 class MapLayersByName(dict[str, QgsMapLayer | PointerString | list[QgsMapLayer | PointerString]]):
-    def __init__(self, iterable: Iterable[QgsMapLayer], asmap = False):
+    def __init__(self, iterable: Iterable[QgsMapLayer], asmap: bool = FROM_SETTINGS[ConsoleSettings.AsMap]):
         layers = []
         names = []
         for layer in iterable:
@@ -142,7 +144,8 @@ class MapLayersByName(dict[str, QgsMapLayer | PointerString | list[QgsMapLayer |
 def mapLayerFromString(string: str, context: QgsProcessingContext):
     return QgsProcessingUtils.mapLayerFromString(string, context)
 
-def consolidateLayers(layers: Iterable[QgsMapLayer | str], asmap = False):
+def consolidateLayers(layers: Iterable[QgsMapLayer | str], asmap: bool = FROM_SETTINGS[ConsoleSettings.AsMap]):
+    asmap |= FROM_SETTINGS
     context = QgsProcessingContext()
     context.setProject(QgsProject.instance())
     for layer in layers:
@@ -152,7 +155,7 @@ def consolidateLayers(layers: Iterable[QgsMapLayer | str], asmap = False):
             layer = layer.id()
         yield layer
 
-def mapLayers(asmap = False) -> dict[str, QgsMapLayer | PointerString | list[QgsMapLayer | PointerString]]:
+def mapLayers(asmap: bool = FROM_SETTINGS[ConsoleSettings.AsMap]) -> dict[str, QgsMapLayer | PointerString | list[QgsMapLayer | PointerString]]:
     return MapLayersByName(consolidateLayers(QgsProject.instance().layerStore().mapLayers(), True), asmap)
 
 def layerInProject(path: str) -> QgsMapLayer | None:

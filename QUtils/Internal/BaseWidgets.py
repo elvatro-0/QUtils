@@ -14,12 +14,18 @@ from qgis.PyQt.QtWidgets import (
 )
 from qgis.PyQt.QtCore import pyqtSignal, Qt, QSize, QPoint, QTimer, QEvent, QRect, QRectF, QSizeF, QPointF
 from qgis.PyQt.QtGui import QColor, QPalette, QIcon, QPainter, QPen, QInputEvent, QMouseEvent, QWheelEvent, QCloseEvent, QFontInfo, QPixmap, QPainterPath, QScreen
-from qgis.PyQt.QtWidgets import QGraphicsDropShadowEffect, QStyleOptionTabWidgetFrame, QStyle, QStylePainter, QLayout
+from qgis.PyQt.QtWidgets import QGraphicsDropShadowEffect, QStyleOptionTabWidgetFrame, QStyle, QStylePainter, QLayout, QGridLayout, QLayoutItem
 from qgis.gui import QgsColorWidget, QgsColorBox, QgsColorRampWidget, QgsColorWheel, QgsColorWidget, QgsColorTextWidget
 from qgis.core import QgsApplication
 from qgis.utils import iface
 from typing import Callable
 import re
+
+def argMaker(*args):
+    return tuple(arg for arg in args if arg is not None)
+
+def kwargMaker(**kwargs):
+    return dict(kwarg for kwarg in kwargs.items() if kwarg[1] is not None)
 
 class PushButton(QPushButton):
     mouseOver = pyqtSignal(bool)
@@ -197,6 +203,26 @@ class DragableWidget(QWidget):
         if self.preview is not None:
             self.preview.close()
         return super().closeEvent(a0)
+
+class simpleGridLayout(QGridLayout):
+    def __init__(self, parent = None, columns = 4):
+        super().__init__(*argMaker(parent))
+        self.columns = columns
+        for column in range(self.columns):
+            self.setColumnStretch(column, 1)
+
+    def _add(self, item, index):
+        return item, index // self.columns, index % self.columns
+
+    def addWidget(self, widget: QWidget, index: int, rowSpan: int = None, columnSpan: int = None, alignment: Qt.AlignmentFlag = None):
+        return super().addWidget(*self._add(widget, index), **kwargMaker(rowSpan=rowSpan, columnSpan=columnSpan, alignment=alignment))
+    
+    def addItem(self, item: QLayoutItem, index: int, rowSpan: int = None, columnSpan: int = None, alignment: Qt.AlignmentFlag = None):
+        return super().addItem(*self._add(item, index), **kwargMaker(rowSpan=rowSpan, columnSpan=columnSpan, alignment=alignment))
+
+    def addLayout(self, layout: QLayout, index: int, rowSpan: int = None, columnSpan: int = None, alignment: Qt.AlignmentFlag = None):
+        return super().addLayout(*self._add(layout, index), **kwargMaker(rowSpan=rowSpan, columnSpan=columnSpan, alignment=alignment))
+
 
 class SimpleInfoWidget(DragableWidget):
     activeChange = pyqtSignal(bool)
@@ -569,6 +595,10 @@ class SimpleLineEdit(QLineEdit):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+    def setText(self, text):
+        if text == self.text(): return None
+        return super().setText(text)
 
     def changeEvent(self, a0):
         if a0.type() == QEvent.Type.ActivationChange:

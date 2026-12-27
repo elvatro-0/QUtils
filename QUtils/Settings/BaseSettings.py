@@ -1,13 +1,13 @@
 from qgis.core import QgsSettings
 from qgis.PyQt import sip
-from qgis.PyQt.QtWidgets import QCheckBox, QGridLayout
+from qgis.PyQt.QtWidgets import QCheckBox, QGridLayout, QVBoxLayout, QLabel, QLayout, QWidget
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtCore import pyqtSignal, pyqtBoundSignal, QTimer, QObject
 from typing import Any, Callable, overload, Protocol, Final
 from enum import Enum
 from dataclasses import dataclass
 
-from QUtils.Internal.BaseWidgets import ColourWidget
+from QUtils.Internal.BaseWidgets import ColourWidget, SimpleLineEdit, simpleGridLayout
 
 
 #========================================================================================================#
@@ -172,17 +172,28 @@ class GlobalDefaultValues(QObject, Settings):
 #---------------------------------------------Base Sections----------------------------------------------#
 #===============================================>      <=================================================#
 
-class BaseCheckBoxSection(QGridLayout):
+class BaseCheckBoxSection(simpleGridLayout):
     sectionname: str
     setcollapsed: bool = True
     def __init__(self, parent):
         super().__init__(parent)
         self.settings = [setting() for setting in self.settings]
         if not self.settings: return None
-        for column in range(4):
-            self.setColumnStretch(column, 1)
         for i, setting in enumerate(self.settings):
-            self.addWidget(setting, i // 4, i % 4)
+            self.addWidget(setting, i)
+
+class BaseVGridSection(QVBoxLayout):
+    sectionname: str
+    setcollapsed: bool = True
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.settings = [setting() for setting in self.settings]
+
+    def addType(self, type: type[Settings], columns: int = 4):
+        layout = simpleGridLayout(columns=columns)
+        for i, setting in enumerate([setting for setting in self.settings if isinstance(setting, type)]):
+            layout.addWidget(setting, i)
+        self.addLayout(layout)
 
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>>>>>  Base Widgets  <<<<<<<<<<<<<<<<<<<<#
@@ -225,6 +236,21 @@ class ColourPickerBase(ColourWidget, BaseSettingsWidget):
         self.applyColour()
 
     CancelHook = cancelHook
+
+class BaseLineEdit(QWidget, BaseSettingsWidget):
+    settingslabel: str
+    settingstype = str
+    settingChanged = pyqtSignal(str)
+    settingStaged = pyqtSignal(str)
+    def __init__(self):
+        super().__init__()
+        self.page = QVBoxLayout(self)
+        self.page.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        self.label = QLabel(self.settingslabel)
+        self.lineedit = SimpleLineEdit(self)
+        self.page.addWidget(self.label)
+        self.page.addWidget(self.lineedit)
+        self.bind(self.lineedit.setText, self.lineedit.textChanged)
 
 
 #========================================================================================================#

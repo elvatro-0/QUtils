@@ -69,13 +69,24 @@ class ConsoleSettings(BaseCheckBoxSection):
 
     class ShowWidget(BaseCheckBox, Settings):
         settingskey = "Console_Settings/Show_Widget"
-        settingslabel = "Show Widget"
+        settingslabel = "Show Feedback Widget"
         settingsdefault = True
         tooltip = "The default value for createContextAndFeedback's showwidget argument"
 
+    class AsMap(BaseCheckBox, Settings):
+        settingskey = "Console_Settings/As_Map"
+        settingslabel = "As Map Layers"
+        settingsdefault = False
+        tooltip = "Get map layers from the project as QgsMapLayer objects"
+
 @ClassSection
-class FeedbackWidgetSettings(BaseCheckBoxSection):
+class FeedbackWidgetSettings(BaseVGridSection):
     sectionname = "Feedback Widget Settings"
+    setcollapsed = True
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.addType(BaseCheckBox, 4)
+        self.addType(BaseLineEdit, 2)
 
     class WithTabs(BaseCheckBox, Settings):
         settingskey = "Feedback_Widget_Settings/With_Tabs"
@@ -100,6 +111,12 @@ class FeedbackWidgetSettings(BaseCheckBoxSection):
         settingslabel = "Line Numbers"
         settingsdefault = True
         tooltip = "If FeedbackWidget should create and push to a Line Numbers gutter widget"
+
+    class LogName(BaseLineEdit, Settings):
+        settingskey = "Feedback_Widget_Settings/log_Name"
+        settingslabel = "Processing Log Name"
+        settingsdefault = "Log"
+        tooltip = "FeedbackWidgets Processing Log widget's name"
 
 class PrettyErrorHandling(QVBoxLayout, Settings):
     settingskey = "Pretty_Error_Handling"

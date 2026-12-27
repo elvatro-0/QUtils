@@ -40,8 +40,8 @@ class SettingsWidget(QWidget):
             setting.settingStaged.connect(self.starTitle)
             setting.settingChanged.connect(self.starTitle)
             if section is not None:
-                setting.settingStaged.connect(lambda *x, s=section: self.starSection(section))
-                setting.settingChanged.connect(lambda *x, s=section: self.starSection(section))
+                setting.settingStaged.connect(lambda *x, s=section: self.starSection(s))
+                setting.settingChanged.connect(lambda *x, s=section: self.starSection(s))
 
         def newSection(widget: type[Settings]):
             section = widget.settingssection

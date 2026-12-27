@@ -347,8 +347,9 @@ class Timer(QTimer):
 
 class FeedbackWidget(QWidget):
     """A mimic of the processing dialog's log, progress bar and cancel button, for use in the python console"""
-    def __init__(self, feedback: Feedback, parent = None, withtabs: bool = FROM_SETTINGS[FeedbackWidgetSettings.WithTabs], tabname = "log"):
+    def __init__(self, feedback: Feedback, parent = None, withtabs: bool = FROM_SETTINGS[FeedbackWidgetSettings.WithTabs], tabname: str = FROM_SETTINGS[FeedbackWidgetSettings.LogName]):
         withtabs |= FROM_SETTINGS
+        tabname |= FROM_SETTINGS
         self.elapsed = QElapsedTimer()
         self.elapsed.start()
         parent = iface.mainWindow() if parent is None else parent
