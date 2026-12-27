@@ -1863,7 +1863,7 @@ class RasterProcessing(BaseLayerProcesser):
 
         RasterClone = self.Clone(False).FillNoData(-999, band, printfeedback=False)
         self.feedback.setProgress(12) if printfeedback else None
-        RasterMask = RasterClone.RasterCalc(["__self__"], f' if ( "{RasterClone.name()}@{band}" > {maskvalue}, "{RasterClone.name()}@1", -999 ) ', extent, crs=crs, printfeedback=False)
+        RasterMask = RasterClone.RasterCalc(["__self__"], f' if ( "{RasterClone.name()}@1" > {maskvalue}, "{RasterClone.name()}@1", -999 ) ', extent, crs=crs, printfeedback=False)
         self.feedback.setProgress(24) if printfeedback else None
 
         bin_RasterMask = RasterMask.RasterCalc(["__self__"], f' if ( "{RasterMask.name()}@1" = -999, -999, 1 ) ', extent, printfeedback=False)
@@ -1888,7 +1888,7 @@ class RasterProcessing(BaseLayerProcesser):
             printfeedback=False
         )
         self.feedback.setProgress(64) if printfeedback else None
-        GradientMask = Gradient.RasterCalc(["__self__", RasterClone], f' if ( "{RasterClone.name()}@{band}" > {maskvalue}, -999, "{Gradient.name()}@1" ) ', extent, crs=crs, printfeedback=False)
+        GradientMask = Gradient.RasterCalc(["__self__", RasterClone], f' if ( "{RasterClone.name()}@1" > {maskvalue}, -999, "{Gradient.name()}@1" ) ', extent, crs=crs, printfeedback=False)
         self.feedback.setProgress(76) if printfeedback else None
         Gradient_dif = maskvalue - GradientMask.dataProvider().bandStatistics(1).maximumValue
         GradientMask_corected = GradientMask.RasterCalc(["__self__"], f' {Gradient_dif} + "{GradientMask.name()}@1" ', extent, crs=crs, printfeedback=False)
