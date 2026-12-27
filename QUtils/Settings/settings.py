@@ -164,6 +164,12 @@ class FeatureProcessingSettings(BaseCheckBoxSection):
         settingsdefault = False
         tooltip = "The default value for all FeatureProcessings (cursor and container construction) BulkBufferUpdate flag"
 
+    class MaintainFid(BaseCheckBox, Settings):
+        settingskey = "Feature_Processing/Maintain_Fid"
+        settingslabel = "AddFeatures Maintain Fid"
+        settingsdefault = False
+        tooltip = "The default value for addFeatures' maintainfid argument"
+
 @ClassSection
 class ConsoleSettings(BaseCheckBoxSection):
     sectionname = "Console Scripting Settings"

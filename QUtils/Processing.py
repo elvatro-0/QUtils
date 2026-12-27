@@ -1171,7 +1171,8 @@ class FeatureProcessing:
         return _return
 
     @PrettyExeceptions
-    def addFeatures(self, features: Iterable[QgsFeature], maintainfid = False):
+    def addFeatures(self, features: Iterable[QgsFeature], maintainfid = FROM_SETTINGS[FeatureProcessingSettings.MaintainFid]):
+        maintainfid |= FROM_SETTINGS
         _qgsfeaturestore = QgsFeatureStore()
         if hasattr(features, "__next__"):
             feature = next(features, None)
