@@ -1,13 +1,13 @@
 from qgis.core import QgsSettings
 from qgis.PyQt import sip
-from qgis.PyQt.QtWidgets import QCheckBox, QVBoxLayout, QLabel, QLayout, QWidget
-from qgis.PyQt.QtGui import QColor
-from qgis.PyQt.QtCore import pyqtSignal, pyqtBoundSignal, QTimer, QObject
+from qgis.PyQt.QtWidgets import QCheckBox, QVBoxLayout, QLabel, QLayout, QWidget, QHBoxLayout, QButtonGroup, QRadioButton, QSlider
+from qgis.PyQt.QtGui import QColor, QPalette
+from qgis.PyQt.QtCore import pyqtSignal, pyqtBoundSignal, QTimer, QObject, Qt
 from typing import Any, Callable, overload, Protocol, Final
 from enum import Enum
 from dataclasses import dataclass
 
-from QUtils.Internal.BaseWidgets import ColourWidget, SimpleLineEdit, simpleGridLayout
+from QUtils.Internal.BaseWidgets import ColourWidget, SimpleLineEdit, simpleGridLayout, argMaker
 
 
 #========================================================================================================#
@@ -37,6 +37,26 @@ ignoreGlobalOverides = []
 def IgnoreGlobalOverides(cls):
     ignoreGlobalOverides.append(cls)
     return cls
+
+def ShownSettings(outer):
+    def __init_subclass__(cls, **kwargs):
+        super(outer, cls).__init_subclass__(**kwargs)
+
+        @IgnoreGlobalOverides
+        class ShownSetting(Settings):
+            settingsisUI = False
+            settingsdefault = 0
+            settingstype = int
+            settingChanged = pyqtSignal(int)
+        
+        ShownSetting.__qualname__ = f"{cls.__qualname__}.ShownSetting"
+        ShownSetting.__module__ = cls.__module__
+        cls.ShownSetting = ShownSetting
+        cls.ShownSetting.settingskey = getattr(cls, "shownsettingkey", f"{cls.__name__}/Shown_Setting")
+
+    outer.__init_subclass__ = classmethod(__init_subclass__)
+    
+    return outer
 
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>>>>>>>  Settings!  <<<<<<<<<<<<<<<<<<<<<#
@@ -177,7 +197,7 @@ class BaseCheckBoxSection(simpleGridLayout):
     setcollapsed: bool = True
     def __init__(self, parent):
         super().__init__(parent)
-        self.settings = [setting() for setting in self.settings]
+        self.settings: list[Settings] = [setting() for setting in self.settings if setting.settingsisUI]
         if not self.settings: return None
         for i, setting in enumerate(self.settings):
             self.addWidget(setting, i)
@@ -187,13 +207,62 @@ class BaseVGridSection(QVBoxLayout):
     setcollapsed: bool = True
     def __init__(self, parent):
         super().__init__(parent)
-        self.settings = [setting() for setting in self.settings]
+        self.settings: list[Settings] = [setting() for setting in self.settings if setting.settingsisUI]
 
     def addType(self, type: type[Settings], columns: int = 4):
         layout = simpleGridLayout(columns=columns)
         for i, setting in enumerate([setting for setting in self.settings if isinstance(setting, type)]):
             layout.addWidget(setting, i)
         self.addLayout(layout)
+
+@ShownSettings
+class BaseRadioLayout(QVBoxLayout):
+    sectionname: str
+    setcollapsed: bool = True
+    shownsettingkey: str
+    def __init__(self, parent, starbuttons = True):
+        super().__init__(parent)
+        self.settings: list[Settings] = [setting() for setting in self.settings if setting.settingsisUI]
+        if not self.settings: return None
+        self.buttons_layout = simpleGridLayout()
+        self.settings_layout = QHBoxLayout()
+        self.addLayout(self.buttons_layout)
+        self.addLayout(self.settings_layout)
+        self.buttons = QButtonGroup()
+        for id, setting in enumerate(self.settings):
+            self.settings_layout.addWidget(setting)
+            setting.hide()
+            button = QRadioButton()
+            button.setToolTip(getattr(button, "buttontooltip", ""))
+            button.setText(setting.settingslabel)
+            if starbuttons:
+                setting.settingStaged.connect(lambda *x, s=setting, b=button: self.starButton(s, b))
+                setting.settingChanged.connect(lambda *x, s=setting, b=button: self.starButton(s, b))
+            self.buttons_layout.addWidget(button, id)
+            self.buttons.addButton(button,  id)
+
+        self.buttons.idClicked.connect(self.setButton)
+        currentid: int = max(0, min(self.ShownSetting.setting(), len(self.settings) - 1))
+        self.buttons.button(currentid).setChecked(True)
+        self.settings[currentid].show()
+
+    def starButton(self, setting: Settings, button: QRadioButton):
+        if self.__class__ in setting.getSettingsStaging().keys():
+            button.setText(button.text().removeprefix("● "))
+        elif "●" not in button.text():
+            button.setText("● " + button.text())
+
+    def setButton(self, id: int):
+        for setting in self.settings:
+            setting.hide()
+        self.settings[id].show()
+        self.ShownSetting.setting(id)
+
+    def collapseHook(self, collapsed: bool):
+        if not collapsed:
+            self.setButton(self.buttons.checkedId())
+
+    collapsehook = collapseHook
 
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>>>>>  Base Widgets  <<<<<<<<<<<<<<<<<<<<#
@@ -252,6 +321,57 @@ class BaseLineEdit(QWidget, BaseSettingsWidget):
         self.page.addWidget(self.lineedit)
         self.bind(self.lineedit.setText, self.lineedit.textChanged)
 
+class BaseSlider(QWidget, BaseSettingsWidget):
+    settingstype = int
+    settingChanged = pyqtSignal(int)
+    settingStaged = pyqtSignal(int)
+    def __init__(self, orientation: Qt.Orientation = None):
+        super().__init__()
+        self.page = QVBoxLayout(self)
+        self.page.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        self.slider = QSlider(*argMaker(orientation))
+        self.slider.setRange(0, 1)
+        self.slider.setTickPosition(QSlider.TickPosition.TicksBelow)
+        self.slider.setTickInterval(1)
+        self.slider.setPageStep(1)
+        palette = self.slider.palette()
+        palette.setColor(QPalette.ColorRole.Highlight, QColor("#5F095F"))
+        self.slider.setPalette(palette)
+
+        self.label_layout = QHBoxLayout()
+        self.label_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        self.page.addLayout(self.label_layout)
+        self.page.addWidget(self.slider)
+        self.options: list[QLabel] = []
+        self.maxlabelwidth = 0
+
+        self.bind(self.slider.setValue, self.slider.valueChanged)
+
+    def addOption(self, label: str, tooltip: str):
+        _label = QLabel(label, self)
+        _label.setToolTip(tooltip)
+        _label.adjustSize()
+        _label.setAlignment(Qt.AlignmentFlag.AlignRight)
+        if _label.width() > self.maxlabelwidth:
+            self.maxlabelwidth = _label.width()
+            for option in self.options:
+                option.setFixedWidth(self.maxlabelwidth)
+        else:
+            _label.setFixedWidth(self.maxlabelwidth)
+        self.options.append(_label)
+        if len(self.options) > 2:
+            self.slider.setRange(0, self.slider.maximum() + 1)
+            self.options[-2].setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        if len(self.options) > 1:
+            self.label_layout.addStretch(1)
+        else:
+            _label.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self.label_layout.addWidget(_label)
+
+    def setEnabled(self, enable: bool):
+        for option in self.options:
+            option.setEnabled(enable)
+        super().setEnabled(enable)
 
 #========================================================================================================#
 #---------------------------------------------FROM SETTINGS----------------------------------------------#

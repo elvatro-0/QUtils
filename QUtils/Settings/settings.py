@@ -118,45 +118,15 @@ class FeedbackWidgetSettings(BaseVGridSection):
         settingsdefault = "Log"
         tooltip = "FeedbackWidgets Processing Log's tab name"
 
-class PrettyErrorHandling(QVBoxLayout, Settings):
+class PrettyErrorHandling(BaseSlider, Settings):
     settingskey = "Pretty_Error_Handling"
     settingslabel = "Pretty Error Handling"
     settingsdefault = 1
-    settingstype = int
-    settingChanged = pyqtSignal(int)
-    settingStaged = pyqtSignal(int)
     def __init__(self):
-        super().__init__()
-        self.slider = QSlider(Qt.Orientation.Horizontal)
-        self.slider.setRange(0, 2)
-        self.slider.setTickPosition(QSlider.TickPosition.TicksBelow)
-        self.slider.setTickInterval(1)
-        self.slider.setPageStep(1)
-        palette = self.slider.palette()
-        palette.setColor(QPalette.ColorRole.Highlight, QColor("#5F095F"))
-        self.slider.setPalette(palette)
-        self.bind(self.slider.setValue, self.slider.valueChanged)
-
-        self.label_boring = QLabel("Boring")
-        self.label_boring.setToolTip("No pretty errors at all. After all that effort for you... ~⪖ ‸⪕~")
-        self.label_boring.setAlignment(Qt.AlignmentFlag.AlignLeft)
-        self.label_selective = QLabel("Selective")
-        self.label_selective.setToolTip("Only pretty for errors in functions that are decorated")
-        self.label_selective.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.label_all = QLabel("All Pretty!!")
-        self.label_all.setToolTip("Every error is pretty! As it should be!")
-        self.label_all.setAlignment(Qt.AlignmentFlag.AlignRight)
-        self.labelbox = QHBoxLayout()
-        self.labelbox.addWidget(self.label_boring, 1)
-        self.labelbox.addWidget(self.label_selective, 1)
-        self.labelbox.addWidget(self.label_all, 1)
-
-        self.addLayout(self.labelbox)
-        self.addWidget(self.slider)
-
-    def setEnabled(self, enable: bool):
-        for widget in (self.slider, self.label_boring, self.label_selective, self.label_all):
-            widget.setEnabled(enable)
+        super().__init__(Qt.Orientation.Horizontal)
+        self.addOption("Boring", "No pretty errors at all. After all that effort for you... ~⪖ ‸⪕~")
+        self.addOption("Selective", "Only pretty for errors in functions that are decorated")
+        self.addOption("All Pretty!!", "Every error is pretty! As it should be!")
 
     class PrettyLevel:
         Boring = 0
@@ -164,38 +134,21 @@ class PrettyErrorHandling(QVBoxLayout, Settings):
         All = 2
 
 @ClassSection
-class ColourSettings(QVBoxLayout):
+class ColourSettings(BaseRadioLayout):
     sectionname = "Colour Settings"
     setcollapsed = True
+    shownsettingkey = "Colour_Settings/Shown_Setting"
     def __init__(self, parent):
-        super().__init__(parent)
-        self.settings: list[ColourPickerBase | Settings] = [setting() for setting in self.settings if setting.settingsisUI]
-        if len(self.settings) == 0: return None
-        self.buttons_layout = QGridLayout()
-        self.settings_layout = QHBoxLayout()
-        self.addLayout(self.buttons_layout)
-        self.addLayout(self.settings_layout)
-        self.buttons = QButtonGroup()
+        super().__init__(parent, False)
         buttonsize = QSize(int(self.settings[0].minimumWidth() * 0.13), int(self.settings[0].minimumHeight() * 0.08))
         for id, setting in enumerate(self.settings):
             setting.resetbutton = PushButton(buttonsize, "Reset")
             setting.resetbutton.setToolTip("Reset To Default Colour")
             setting.resetbutton.clicked.connect(lambda: self.settings[self.buttons.checkedId()].setColor(QColor(self.settings[self.buttons.checkedId()].settingsdefault)))
             setting.bottomlayout_lower.addWidget(setting.resetbutton)
-            self.settings_layout.addWidget(setting)
-            setting.hide()
-            button = QRadioButton()
-            button.setToolTip(setting.buttontooltip)
-            button.setText(setting.settingslabel)
+            button = self.buttons.button(id)
             setting.staged_colour.colorChanged.connect(lambda *x, s=setting, b=button: self.starButton(s, b))
-            self.buttons_layout.addWidget(button, id // 4, id % 4)
-            self.buttons.addButton(button, id)
             setting.tabs.currentChanged.connect(self.updateTabs)
-
-        self.buttons.idClicked.connect(self.setButton)
-        currentid: int = max(0, min(self.ShownSetting.setting(), len(self.settings) - 1))
-        self.buttons.button(currentid).setChecked(True)
-        self.settings[currentid].show()
 
     def starButton(self, setting: ColourPickerBase, button: QRadioButton):
         if setting.staged_colour.color().name() == setting.current_colour.color().name():
@@ -203,29 +156,9 @@ class ColourSettings(QVBoxLayout):
         elif "●" not in button.text():
             button.setText("● " + button.text())
 
-    def setButton(self, id: int):
-        for setting in self.settings:
-            setting.hide()
-        self.settings[id].show()
-        self.ShownSetting.setting(id)
-
     def updateTabs(self, id: int):
         for setting in self.settings:
             setting.tabs.setCurrentIndex(id)
-
-    def collapseHook(self, collapsed: bool):
-        if not collapsed:
-            self.setButton(self.buttons.checkedId())
-
-    collapsehook = collapseHook
-
-    @IgnoreGlobalOverides
-    class ShownSetting(Settings):
-        settingskey = "Colour_Settings/Shown_Setting"
-        settingsisUI = False
-        settingsdefault = 0
-        settingstype = int
-        settingChanged = pyqtSignal(int)
 
     class FeedbackWidgetBarColour(ColourPickerBase, Settings):
         settingslabel = "Fb Bar Colour"

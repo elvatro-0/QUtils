@@ -206,7 +206,7 @@ class DragableWidget(QWidget):
         return super().closeEvent(a0)
 
 class simpleGridLayout(QGridLayout):
-    def __init__(self, parent = None, columns = 4):
+    def __init__(self, parent: QWidget = None, columns = 4):
         super().__init__(*argMaker(parent))
         self.columns = columns
         for column in range(self.columns):
