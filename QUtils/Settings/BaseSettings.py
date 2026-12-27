@@ -1,11 +1,13 @@
 from qgis.core import QgsSettings
 from qgis.PyQt import sip
-from qgis.PyQt.QtWidgets import QCheckBox, QVBoxLayout, QLabel, QLayout, QWidget, QHBoxLayout, QButtonGroup, QRadioButton, QSlider
+from qgis.PyQt.QtWidgets import QCheckBox, QVBoxLayout, QLabel, QLayout, QWidget, QHBoxLayout, QButtonGroup, QRadioButton, QSlider, QComboBox
 from qgis.PyQt.QtGui import QColor, QPalette
 from qgis.PyQt.QtCore import pyqtSignal, pyqtBoundSignal, QTimer, QObject, Qt
+from qgis.gui import QgsSpinBox, QgsDoubleSpinBox
 from typing import Any, Callable, overload, Protocol, Final
 from enum import Enum
 from dataclasses import dataclass
+from functools import wraps
 
 from QUtils.Internal.BaseWidgets import ColourWidget, SimpleLineEdit, simpleGridLayout, argMaker
 
@@ -55,7 +57,27 @@ def ShownSettings(outer):
         cls.ShownSetting.settingskey = getattr(cls, "shownsettingkey", f"{cls.__name__}/Shown_Setting")
 
     outer.__init_subclass__ = classmethod(__init_subclass__)
-    
+    return outer
+
+def LateBind(outer):
+    def lateBind(self, setter: Callable[[Any], None], changesignal: pyqtBoundSignal):
+        self._setter_save = setter
+        self._change_signal_save = changesignal
+
+    def __init_subclass__(cls, **kwargs):
+        super(outer, cls).__init_subclass__(**kwargs)
+        original_init = cls.__init__
+
+        @wraps(original_init)
+        def __init__(self, *args, **kwargs):
+            original_init(self, *args, **kwargs)
+            if type(self) is cls:
+                self.bind(self._setter_save, self._change_signal_save)
+
+        cls.__init__ = __init__
+
+    outer.lateBind = lateBind
+    outer.__init_subclass__ = classmethod(__init_subclass__)
     return outer
 
     #-------------------------------------------------------#
@@ -209,14 +231,14 @@ class BaseVGridSection(QVBoxLayout):
         super().__init__(parent)
         self.settings: list[Settings] = [setting() for setting in self.settings if setting.settingsisUI]
 
-    def addType(self, type: type[Settings], columns: int = 4):
+    def addType(self, type: type[Settings] | tuple[type[Settings]], columns: int = 4):
         layout = simpleGridLayout(columns=columns)
         for i, setting in enumerate([setting for setting in self.settings if isinstance(setting, type)]):
             layout.addWidget(setting, i)
         self.addLayout(layout)
 
 @ShownSettings
-class BaseRadioLayout(QVBoxLayout):
+class BaseRadioSection(QVBoxLayout):
     sectionname: str
     setcollapsed: bool = True
     shownsettingkey: str
@@ -273,6 +295,14 @@ class BaseSettingsWidget:
     def __init__(self):
         if self.tooltip: self.setToolTip(self.tooltip)
 
+class BaseVLabelLayout(QVBoxLayout):
+    def __init__(self, label: str, parent: QWidget = None):
+        super().__init__(*argMaker(parent))
+        self.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        self.label = QLabel(label)
+        self.label.adjustSize()
+        self.addWidget(self.label)
+
 class BaseCheckBox(QCheckBox, BaseSettingsWidget):
     settingslabel: str
     settingstype = bool
@@ -313,14 +343,12 @@ class BaseLineEdit(QWidget, BaseSettingsWidget):
     settingStaged = pyqtSignal(str)
     def __init__(self):
         super().__init__()
-        self.page = QVBoxLayout(self)
-        self.page.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
-        self.label = QLabel(self.settingslabel)
+        self.page = BaseVLabelLayout(self.settingslabel, self)
         self.lineedit = SimpleLineEdit(self)
-        self.page.addWidget(self.label)
         self.page.addWidget(self.lineedit)
         self.bind(self.lineedit.setText, self.lineedit.textChanged)
 
+@LateBind
 class BaseSlider(QWidget, BaseSettingsWidget):
     settingstype = int
     settingChanged = pyqtSignal(int)
@@ -345,7 +373,7 @@ class BaseSlider(QWidget, BaseSettingsWidget):
         self.options: list[QLabel] = []
         self.maxlabelwidth = 0
 
-        self.bind(self.slider.setValue, self.slider.valueChanged)
+        self.lateBind(self.slider.setValue, self.slider.valueChanged)
 
     def addOption(self, label: str, tooltip: str):
         _label = QLabel(label, self)
@@ -372,6 +400,55 @@ class BaseSlider(QWidget, BaseSettingsWidget):
         for option in self.options:
             option.setEnabled(enable)
         super().setEnabled(enable)
+
+@LateBind
+class BaseComboBox(QWidget, BaseSettingsWidget):
+    settingslabel: str
+    settingstype = int
+    settingChanged = pyqtSignal(int)
+    settingStaged = pyqtSignal(int)
+    def __init__(self):
+        super().__init__()
+        self.page = BaseVLabelLayout(self.settingslabel, self)
+        self.combobox = QComboBox()
+        self.page.addWidget(self.combobox)
+
+        self.lateBind(self.combobox.setCurrentIndex, self.combobox.currentIndexChanged)
+
+    def addItem(self, text: str):
+        self.combobox.addItem(text)
+
+class BaseIntBox(QWidget, BaseSettingsWidget):
+    settingslabel: str
+    minvalue: int
+    maxvalue: int
+    settingstype = int
+    settingChanged = pyqtSignal(int)
+    settingStaged = pyqtSignal(int)
+    def __init__(self):
+        super().__init__()
+        self.page = BaseVLabelLayout(self.settingslabel, self)
+        self.spinbox = QgsSpinBox()
+        self.spinbox.setRange(self.minvalue, self.maxvalue)
+        self.page.addWidget(self.spinbox)
+
+        self.bind(self.spinbox.setValue, self.spinbox.valueChanged)
+
+class BaseFloatBox(QWidget, BaseSettingsWidget):
+    settingslabel: str
+    minvalue: float
+    maxvalue: float
+    settingstype = float
+    settingChanged = pyqtSignal(float)
+    settingStaged = pyqtSignal(float)
+    def __init__(self):
+        super().__init__()
+        self.page = BaseVLabelLayout(self.settingslabel, self)
+        self.spinbox = QgsDoubleSpinBox()
+        self.spinbox.setRange(self.minvalue, self.maxvalue)
+        self.page.addWidget(self.spinbox)
+
+        self.bind(self.spinbox.setValue, self.spinbox.valueChanged)
 
 #========================================================================================================#
 #---------------------------------------------FROM SETTINGS----------------------------------------------#

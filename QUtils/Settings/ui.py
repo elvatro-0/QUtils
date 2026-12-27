@@ -6,7 +6,7 @@ from qgis.gui import QgisInterface, QgsCollapsibleGroupBox
 from qgis.PyQt import sip
 from qgis.PyQt.QtCore import Qt, QSize, QTimer
 from qgis.PyQt.QtWidgets import QWidget, QFormLayout, QAction, QApplication, QLayout, QVBoxLayout, QLabel, QHBoxLayout
-from qgis.PyQt.QtGui import QPalette
+from qgis.PyQt.QtGui import QPalette, QShortcut, QKeySequence
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from PyQt5.QtWidgets import QAction
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 from QUtils import QUtilsIcon
 from QUtils.Widgets import paintedSimpleInfoWidget, PushButton, ToolButton
 from QUtils.Internal.BaseWidgets import TopMessageWidget, simpleCollapsibleGroupBox
-from .settings import Settings
+from .settings import Settings, GlobalDefaultValues
 widgets = Settings.__subclasses__()
 
 class SettingsWidget(QWidget):
@@ -120,6 +120,8 @@ class SettingsWidget(QWidget):
             else:
                 connect(setting)
             self.box.addRow(*rowargs)
+
+        self.setglobalskeybind =  QShortcut(QKeySequence(Qt.Modifier.CTRL | Qt.Modifier.ALT | Qt.Key.Key_G), self, lambda: GlobalDefaultValues.setting(True))
 
         self.messagebar = TopMessageWidget(raised=True, parent=self, roundness=(6, 6), colour="#263850", border="#252C36", stretch=10)
         self.messagebar.hide()

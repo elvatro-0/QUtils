@@ -99,7 +99,7 @@ def is_pointerStr(input, context: QgsProcessingContext) -> bool:
     _string = QgsProcessingUtils.mapLayerFromString(str(input), context)
     return isinstance(_string, QgsMapLayer)
 
-def NewFields(fields: tuple[str, str | QtCore.QMetaType.Type] | list[tuple[str, str | QtCore.QMetaType.Type]], extend: QgsFields = None, extendfrom: bool = False):
+def NewFields(fields: tuple[str, str | QtCore.QMetaType.Type] | list[tuple[str, str | QtCore.QMetaType.Type]], extend: QgsFields = None, extendfrom: bool = FROM_SETTINGS[BaseProcessingSettings.NewFieldsExtendFrom]):
     """
     Generates a populated QgsFields object\n
     :param fields: Tuple or list of tuples containing the name of the field and it's field type.\n
@@ -121,6 +121,7 @@ def NewFields(fields: tuple[str, str | QtCore.QMetaType.Type] | list[tuple[str, 
     :param extendfrom: if true, the extend QgsFields param will extend from the list of new fields, instead of the new fields appending.
     :return: QgsFields object.
     """
+    extendfrom |= FROM_SETTINGS
     fields = [fields] if isinstance(fields, tuple) else fields
     _qgsfields = QgsFields() if not extend or extendfrom else QgsFields(extend)
     for field in fields:
@@ -385,8 +386,9 @@ class BaseLayerProcesser(FlexibleMapLayer):
         if forruns > 0: self.RETURN_CLS = (self.RETURN_CLS[0], forruns - 1)
         return cls(input_pointer, self.context, self.feedback, *tuple(argslist), **kwargs)
 
-    def run(self, algorname:str | QgsProcessingAlgorithm, parameters: dict[str, object], output: str | int = 0, printfeedback: bool = FROM_SETTINGS[PrintFeedback], chain = False, *args, **kwargs):
+    def run(self, algorname:str | QgsProcessingAlgorithm, parameters: dict[str, object], output: str | int = 0, printfeedback: bool = FROM_SETTINGS[PrintFeedback], chain: bool = FROM_SETTINGS[BaseProcessingSettings.ForceChaining], *args, **kwargs):
         printfeedback |= FROM_SETTINGS
+        chain |= FROM_SETTINGS
         if self.feedback.isCanceled(): raise QgsProcessingException("Cancelled")
         _output = self.ProcessingOutput(
             processing.run(
@@ -584,7 +586,7 @@ class VectorProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>    Native Processes    <<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def fixGeometries(self, method: int = 1, output="TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
+    def fixGeometries(self, method: int = FROM_SETTINGS[VectorProcessingSettings.FixGeometriesMethod], output="TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
         """
         Native Fix geometries Process \n
         :param method: Repair method: \n
@@ -593,6 +595,7 @@ class VectorProcessing(BaseLayerProcesser):
         :param output: Output file path string | Default Temporary Memory Output
         :return: VectorProcessing(FlexibleVectorLayer) Object
         """
+        method |= FROM_SETTINGS
         return self.run(
             "native:fixgeometries", {
                 'INPUT': "__self__",
@@ -601,7 +604,8 @@ class VectorProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def Dissolve(self, field: QgsFields = [], separate_disjoint: bool = False, output="TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
+    DissolveSeparateDisjoint = VectorProcessingSettings.DissolveSeparateDisjoint
+    def Dissolve(self, field: QgsFields = [], separate_disjoint: bool = FROM_SETTINGS[DissolveSeparateDisjoint], output="TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
         """
         Native Dissolve Process \n
         :param field: QgsFields list of attributes | Blank list will dissolve all atrtibute fields
@@ -609,6 +613,7 @@ class VectorProcessing(BaseLayerProcesser):
         :param output: Output file path string | Default Temporary Memory Output
         :return: VectorProcessing(FlexibleVectorLayer) Object
         """
+        separate_disjoint |= FROM_SETTINGS
         return self.run(
             "native:dissolve", {
                 'INPUT':"__self__",
@@ -618,10 +623,16 @@ class VectorProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def Smooth(self, iterations:int = 1, offset: float = 0.5, max_angle: float = 180, output="TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
+    SmoothIterations = VectorProcessingSettings.SmoothIterations
+    SmoothOffset = VectorProcessingSettings.SmoothOffset
+    SmoothMaxAngle = VectorProcessingSettings.SmoothMaxAngle
+    def Smooth(self, iterations: int = FROM_SETTINGS[SmoothIterations], offset: float = FROM_SETTINGS[SmoothOffset], max_angle: float = FROM_SETTINGS[SmoothMaxAngle], output="TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
         """
         Native Smooth geometry process
         """
+        iterations |= FROM_SETTINGS
+        offset |= FROM_SETTINGS
+        max_angle |= FROM_SETTINGS
         return self.run(
             "native:smoothgeometry", {
                 'INPUT':"__self__",
@@ -632,7 +643,11 @@ class VectorProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def FieldCalculator(self, field_name: str, field_type: int, formula: str, field_length: int = 0, field_precision: int = 0, output="TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
+    FieldCalculatorFieldLength = VectorProcessingSettings.FieldCalculatorFieldLength
+    FieldCalculatorFieldPrecision = VectorProcessingSettings.FieldCalculatorFieldPrecision
+    def FieldCalculator(self, field_name: str, field_type: int, formula: str, field_length: int = FROM_SETTINGS[FieldCalculatorFieldLength], field_precision: int = FROM_SETTINGS[FieldCalculatorFieldPrecision], output="TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
+        field_length |= FROM_SETTINGS
+        field_precision |= FROM_SETTINGS
         return  self.run(
             "native:fieldcalculator", {
                 'INPUT':"__self__",
@@ -669,7 +684,8 @@ class VectorProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>    Custom Processes    <<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def RingBuffer(self, diameter: float, rings: int, invert: bool = False, segments: int = 16, printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
+    RingBufferSegments = VectorProcessingSettings.RingBufferSegments
+    def RingBuffer(self, diameter: float, rings: int, invert: bool = False, segments: int = FROM_SETTINGS[RingBufferSegments], printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
         """
         Creates a multi-ring buffer with overlap logic based on a generated Class field \n
         NOTE: Does not preserve attributes. Creates new CLASS Field. \n
@@ -692,7 +708,7 @@ class VectorProcessing(BaseLayerProcesser):
             self.feedback.setProgress((100 / rings) * buffer_i / 2) if printfeedback else None
             geomlist.append((buffer_combined, rings - buffer_i + 1 if invert else buffer_i))
         
-        fields = NewFields(("CLASS", FieldType.int))
+        fields = NewFields(("CLASS", FieldType.int), extendfrom=False)
         layer = NewVectorLayer("MultiPolygon" , self.context, "Ring_Buffer")
         layer.startEditing()
         layer.setCrs(self.crs())
@@ -779,7 +795,7 @@ class VectorProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>    Layer Type Conversion    <<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def Rasterise(self, field:str, burn:float = 0, use_Z:bool = False, units:int = 1, width:float = 30, height:float = 30, extent:str = None, nodata:float = 0, creation_options:str = None, data_type:int = 5, init:float = None, invert:bool = False, extra:str = '', output = "TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
+    def Rasterise(self, field:str, burn:float = 0, use_Z:bool = False, units:int = 1, width:float = 30, height:float = 30, extent:str = None, nodata:float = -999, creation_options:str = None, data_type:int = 5, init:float = None, invert:bool = False, extra:str = '', output = "TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
         """
         GDAL rasterize Process \n
         :param field: Attribute field used to assign pixel values.
@@ -908,7 +924,7 @@ class FeatureProcessing:
             self.featurestore = VectorProcessing(NewVectorLayer(feedback_geometry, self.context, "_FEATUREPROCESSING_ITERATOR_CONTAINER_", "index=yes").id(), self.context, self.feedback)
             self.featurestore.startEditing()
             self.featurestore.setCrs(self.context.project().crs())
-            self.featurestore.dataProvider().addAttributes(NewFields(("_fid_", FieldType.int64)))
+            self.featurestore.dataProvider().addAttributes(NewFields(("_fid_", FieldType.int64), extendfrom=False))
             self.featurestore.commitChanges()
             self.cursor = self.featurestore.getFeatures()
             self._featureidreturn = FeatureProcessingSettings.FeatureIdReturn.setting()
@@ -922,7 +938,7 @@ class FeatureProcessing:
                     if "_fid_" in features_context.fields().names():
                         features_context.dataProvider().deleteAttributes([features_context.fields().indexFromName("_fid_")])
                         features_context.updateFields()
-                    features_context.addFields(NewFields(("_fid_", FieldType.int64)), [0])
+                    features_context.addFields(NewFields(("_fid_", FieldType.int64), extendfrom=False), [0])
                     fieldid = features_context.fields().lookupField("_fid_")
                     for fid in features_context.allFeatureIds():
                         features_context.changeAttributeValue(fid, fieldid, fid)
@@ -969,7 +985,7 @@ class FeatureProcessing:
                         feature = _qgsfeaturestor.features()[fid]
                         self._fid_(feature, feature.id())
                         featurestore.dataProvider().addFeature(feature)
-                else: featurestore.dataProvider().addAttributes(NewFields(("_fid_", FieldType.int64)))
+                else: featurestore.dataProvider().addAttributes(NewFields(("_fid_", FieldType.int64), extendfrom=False))
                 featurestore.commitChanges()
                 self.featurestore = featurestore
                 self.cursor = self.featurestore.getFeatures(request)
@@ -1472,7 +1488,8 @@ class RasterProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>>     Debug Methods     <<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def peak(self, bins: int, y_truncpercent: int = 100, minValue: float | None = None, maxValue: float | None = None, band: int = 1, showTable: bool = FROM_SETTINGS[RasterProcessingSettings.PeakShowTable], tabname: str = None):
+    PeakShowTable = RasterProcessingSettings.PeakShowTable
+    def peak(self, bins: int, y_truncpercent: int = 100, minValue: float | None = None, maxValue: float | None = None, band: int = 1, showTable: bool = FROM_SETTINGS[PeakShowTable], tabname: str = None):
         showTable |= FROM_SETTINGS
         minValue: float = self.dataProvider().bandStatistics(band).minimumValue if minValue is None else minValue
         maxValue: float = self.dataProvider().bandStatistics(band).maximumValue if maxValue is None else maxValue
@@ -1713,7 +1730,8 @@ class RasterProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>>>>    Native Processes    <<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def ClipRasterByMaskLayer(self, mask:str, source_crs:QgsCoordinateReferenceSystem = None, target_crs:QgsCoordinateReferenceSystem = None, target_extent:str = None, nodata:float = None, alpha_band:bool = False, crop_to_cutline:bool = True, keep_resolution:bool = False, set_resolution:bool = False, x_resolution:float = None, y_resolution:float = None, multithreading:bool = False, creation_options:str = None, data_type:int = 0, extra='', output = "TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
+    NoData = RasterProcessingSettings.NoData
+    def ClipRasterByMaskLayer(self, mask:str, source_crs:QgsCoordinateReferenceSystem = None, target_crs:QgsCoordinateReferenceSystem = None, target_extent:str = None, nodata:float = FROM_SETTINGS[NoData], alpha_band:bool = False, crop_to_cutline:bool = True, keep_resolution:bool = False, set_resolution:bool = False, x_resolution:float = None, y_resolution:float = None, multithreading:bool = False, creation_options:str = None, data_type:int = 0, extra='', output = "TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
         """
         GDAL Clip raster by mask layer process \n
         :param mask: Pointer string of the mask layer (vector or raster).
@@ -1733,6 +1751,7 @@ class RasterProcessing(BaseLayerProcesser):
         :param output: Output file path string | Default Temporary Memory Output.
         :return: RasterProcessing(FlexibleRasterLayer) object.
         """
+        nodata |= FROM_SETTINGS
         return self.run(
             "gdal:cliprasterbymasklayer", {
                 'INPUT': "__self__",
@@ -1755,7 +1774,7 @@ class RasterProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def ClipRasterByExtent(self, clipping_extent:str, override_crs:bool = False, nodata:float = 0, creation_options:str = None, data_type:int = 0, extra='', output="TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
+    def ClipRasterByExtent(self, clipping_extent:str, override_crs:bool = False, nodata:float = FROM_SETTINGS[NoData], creation_options:str = None, data_type:int = 0, extra='', output="TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
         """
         GDAL Clip raster by extent process \n
         :param clipping_extent: Extent string "xmin,xmax,ymin,ymax" defining the output raster bounds.
@@ -1767,6 +1786,7 @@ class RasterProcessing(BaseLayerProcesser):
         :param output: Output file path string | Default Temporary Memory Output.
         :return: RasterProcessing(FlexibleRasterLayer) object.
         """
+        nodata |= FROM_SETTINGS
         return self.run(
             "gdal:cliprasterbyextent", {
                 'INPUT':"__self__",
@@ -1810,10 +1830,11 @@ class RasterProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def Merge(self, input: str | list[str], nodata_input: float, nodata_output: float, pct: bool = False, separate: bool = False, creation_options: str = None, extra: str = '', data_type: int = 5, output = 'TEMPORARY_OUTPUT', printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
+    def Merge(self, input: str | list[str], nodata_input: float, nodata_output: float = FROM_SETTINGS[NoData], pct: bool = False, separate: bool = False, creation_options: str = None, extra: str = '', data_type: int = 5, output = 'TEMPORARY_OUTPUT', printfeedback:bool=FROM_SETTINGS[PrintFeedback]):
         """
         GDAL Merge process
         """
+        nodata_output |= FROM_SETTINGS
         input_list = ["__self__"]
         input_list.extend(input) if isinstance(input, list) else input_list.append(input)
         return self.run(
@@ -1860,20 +1881,21 @@ class RasterProcessing(BaseLayerProcesser):
         extent: QgsRectangle = self.extent()
         crs: QgsCoordinateReferenceSystem = self.crs()
         rastersize = extent.width() if extent.width() > extent.height() else extent.height()
+        nodata = RasterProcessingSettings.NoData.setting()
 
-        RasterClone = self.Clone(False).FillNoData(-999, band, printfeedback=False)
+        RasterClone = self.Clone(False).FillNoData(nodata, band, printfeedback=False)
         self.feedback.setProgress(12) if printfeedback else None
-        RasterMask = RasterClone.RasterCalc(["__self__"], f' if ( "{RasterClone.name()}@1" > {maskvalue}, "{RasterClone.name()}@1", -999 ) ', extent, crs=crs, printfeedback=False)
+        RasterMask = RasterClone.RasterCalc(["__self__"], f' if ( "{RasterClone.name()}@1" > {maskvalue}, "{RasterClone.name()}@1", {nodata} ) ', extent, crs=crs, printfeedback=False)
         self.feedback.setProgress(24) if printfeedback else None
 
-        bin_RasterMask = RasterMask.RasterCalc(["__self__"], f' if ( "{RasterMask.name()}@1" = -999, -999, 1 ) ', extent, printfeedback=False)
-        bin_RasterMask.dataProvider().setNoDataValue(1, -999)
+        bin_RasterMask = RasterMask.RasterCalc(["__self__"], f' if ( "{RasterMask.name()}@1" = {nodata}, {nodata}, 1 ) ', extent, printfeedback=False)
+        bin_RasterMask.dataProvider().setNoDataValue(1, nodata)
         self.feedback.setProgress(36) if printfeedback else None
 
         RasterBuffer = bin_RasterMask.Vectorise(1, printfeedback=False) \
-            .Dissolve("VALUE", printfeedback=False) \
-            .RingBuffer(rastersize + (rastersize / 2), 1, printfeedback=False) \
-            .Rasterise("CLASS", width=self.rasterUnitsPerPixelX(), height=self.rasterUnitsPerPixelY(), nodata=-999, printfeedback=False)
+            .Dissolve("VALUE", False, printfeedback=False) \
+            .RingBuffer(rastersize + (rastersize / 2), 1, False, 16, printfeedback=False) \
+            .Rasterise("CLASS", width=self.rasterUnitsPerPixelX(), height=self.rasterUnitsPerPixelY(), nodata=nodata, printfeedback=False)
         self.feedback.setProgress(52) if printfeedback else None
 
         Gradient = RasterBuffer.run(
@@ -1888,13 +1910,13 @@ class RasterProcessing(BaseLayerProcesser):
             printfeedback=False
         )
         self.feedback.setProgress(64) if printfeedback else None
-        GradientMask = Gradient.RasterCalc(["__self__", RasterClone], f' if ( "{RasterClone.name()}@1" > {maskvalue}, -999, "{Gradient.name()}@1" ) ', extent, crs=crs, printfeedback=False)
+        GradientMask = Gradient.RasterCalc(["__self__", RasterClone], f' if ( "{RasterClone.name()}@1" > {maskvalue}, {nodata}, "{Gradient.name()}@1" ) ', extent, crs=crs, printfeedback=False)
         self.feedback.setProgress(76) if printfeedback else None
         Gradient_dif = maskvalue - GradientMask.dataProvider().bandStatistics(1).maximumValue
         GradientMask_corected = GradientMask.RasterCalc(["__self__"], f' {Gradient_dif} + "{GradientMask.name()}@1" ', extent, crs=crs, printfeedback=False)
         self.feedback.setProgress(88) if printfeedback else None
 
-        output_raster = GradientMask_corected.Merge(RasterMask, -999, -999, printfeedback=False)
+        output_raster = GradientMask_corected.Merge(RasterMask, nodata, nodata, printfeedback=False)
         output_raster.setCrs(crs)
         self.feedback.setProgress(100) if printfeedback else None
 

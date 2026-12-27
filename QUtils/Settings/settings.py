@@ -1,7 +1,7 @@
 """This will drastically affect fishing season!"""
 
-from qgis.PyQt.QtWidgets import QSlider, QVBoxLayout, QLabel, QHBoxLayout, QRadioButton, QButtonGroup, QGridLayout
-from qgis.PyQt.QtGui import QPalette, QColor
+from qgis.PyQt.QtWidgets import QRadioButton
+from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtCore import Qt, pyqtSignal, QSize
 
 from .BaseSettings import *
@@ -25,15 +25,116 @@ class BaseProcessingSettings(BaseCheckBoxSection):
         settingsdefault = False
         tooltip = "The default value for loadLayer's complete argument"
 
+    class ForceChaining(BaseCheckBox, Settings):
+        settingskey = "Processing/Generic/Force_Chaining"
+        settingslabel = "Force Chaining"
+        settingsdefault = False
+        tooltip = "The default value for run's chain argument"
+
+    class NewFieldsExtendFrom(BaseCheckBox, Settings):
+        settingskey = "Processing/Generic/New_Fields_Extend_From"
+        settingslabel = "NewFields Extend From"
+        settingsdefault = False
+        tooltip = "The default value for NewFields's extendfrom argument"
+
 @ClassSection
-class RasterProcessingSettings(BaseCheckBoxSection):
+class VectorProcessingSettings(BaseVGridSection):
+    sectionname = "Vector Processing Settings"
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.addType(BaseCheckBox, 4)
+        self.addType((BaseIntBox, BaseFloatBox), 4)
+        self.addType(BaseComboBox, 4)
+
+    class DissolveSeparateDisjoint(BaseCheckBox, Settings):
+        settingskey = "Processing/Vector/Dissolve_Separate_Disjoint"
+        settingslabel = "Dissolve Separate Disjoint"
+        settingsdefault = False
+        tooltip = "The default value for Dissolve's separate_disjoint argument"
+
+    class SmoothIterations(BaseIntBox, Settings):
+        settingskey = "Processing/Vector/Smooth_Iterations"
+        settingslabel = "Smooth Iterations"
+        settingsdefault = 1
+        tooltip = "The default value for Smooth's iterations argument"
+        maxvalue = 10
+        minvalue = 1
+
+    class SmoothOffset(BaseFloatBox, Settings):
+        settingskey = "Processing/Vector/Smooth_Offset"
+        settingslabel = "Smooth Offset"
+        settingsdefault = 0.5
+        tooltip = "The default value for Smooth's offset argument"
+        maxvalue = 0.5
+        minvalue = 0
+
+    class SmoothMaxAngle(BaseFloatBox, Settings):
+        settingskey = "Processing/Vector/Smooth_Max_Angle"
+        settingslabel = "Smooth Max Angle"
+        settingsdefault = 180
+        tooltip = "The default value for Smooth's max_angle argument"
+        maxvalue = 180
+        minvalue = 0
+
+    class RingBufferSegments(BaseIntBox, Settings):
+        settingskey = "Processing/Vector/Ring_Buffer_Segments"
+        settingslabel = "Ring Buffer Segments"
+        settingsdefault = 16
+        tooltip = "The default value for RingBuffer's segments argument"
+        maxvalue = 999999999
+        minvalue = 0
+
+    class FieldCalculatorFieldLength(BaseIntBox, Settings):
+        settingskey = "Processing/Vector/Field_Calculator_Field_Length"
+        settingslabel = "Field Calculator Field Length"
+        settingsdefault = 0
+        tooltip = "The default value for FieldCalculator's field_length argument"
+        maxvalue = 999999999
+        minvalue = 0
+
+    class FieldCalculatorFieldPrecision(BaseIntBox, Settings):
+        settingskey = "Processing/Vector/Field_Calculator_Field_Precision"
+        settingslabel = "Field Calculator Field Precision"
+        settingsdefault = 0
+        tooltip = "The default value for FieldCalculator's field_precision argument"
+        maxvalue = 999999999
+        minvalue = 0
+
+    class FixGeometriesMethod(BaseComboBox, Settings):
+        settingskey = "Processing/Vector/Fix_Geometries_Methods"
+        settingslabel = "FixGeometries method"
+        settingsdefault = 1
+        tooltip = "The default value for fixGeometries' method argument"
+        def __init__(self):
+            super().__init__()
+            self.addItem("Linework")
+            self.addItem("Structure")
+        class Method:
+            Linework = 0
+            Structure = 1
+
+@ClassSection
+class RasterProcessingSettings(BaseVGridSection):
     sectionname = "Raster Processing Settings"
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.addType(BaseCheckBox, 4)
+        self.addType(BaseFloatBox, 4)
+        
 
     class PeakShowTable(BaseCheckBox, Settings):
         settingskey = "Processing/Raster/Peak_Show_Table"
         settingslabel = "Peak shows table"
         settingsdefault = False
         tooltip = "The default value for Peak's showtable argument"
+
+    class NoData(BaseFloatBox, Settings):
+        settingskey = "Processing/Raster/No_Data"
+        settingslabel = "No Data Value"
+        settingsdefault = -999
+        tooltip = "The default no data value for all RasterProcessing methods"
+        maxvalue = 999999999
+        minvalue = -999999999
 
 @ClassSection
 class FeatureProcessingSettings(BaseCheckBoxSection):
@@ -82,7 +183,6 @@ class ConsoleSettings(BaseCheckBoxSection):
 @ClassSection
 class FeedbackWidgetSettings(BaseVGridSection):
     sectionname = "Feedback Widget Settings"
-    setcollapsed = True
     def __init__(self, parent):
         super().__init__(parent)
         self.addType(BaseCheckBox, 4)
@@ -134,7 +234,7 @@ class PrettyErrorHandling(BaseSlider, Settings):
         All = 2
 
 @ClassSection
-class ColourSettings(BaseRadioLayout):
+class ColourSettings(BaseRadioSection):
     sectionname = "Colour Settings"
     setcollapsed = True
     shownsettingkey = "Colour_Settings/Shown_Setting"
@@ -206,5 +306,6 @@ __all__ = [
     "BaseProcessingSettings",
     "FeedbackWidgetSettings",
     "RasterProcessingSettings",
-    "ConsoleSettings"
+    "ConsoleSettings",
+    "VectorProcessingSettings"
 ]
