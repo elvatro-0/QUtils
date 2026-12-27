@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 from QUtils import QUtilsIcon
 from QUtils.Widgets import paintedSimpleInfoWidget, PushButton, ToolButton
-from QUtils.Internal.BaseWidgets import TopMessageWidget
+from QUtils.Internal.BaseWidgets import TopMessageWidget, simpleCollapsibleGroupBox
 from .settings import Settings
 widgets = Settings.__subclasses__()
 
@@ -55,7 +55,7 @@ class SettingsWidget(QWidget):
                     connect(setting, collapsebox)
                 return None
             
-            collapsebox = QgsCollapsibleGroupBox(sectionname)
+            collapsebox = simpleCollapsibleGroupBox(f"<b>{sectionname}</b>")
             self.registeredsettings_sections[sectionname] = collapsebox
             collapsebox.setCollapsed(getattr(section, "setcollapsed", True))
 

@@ -15,7 +15,7 @@ from qgis.PyQt.QtWidgets import (
 from qgis.PyQt.QtCore import pyqtSignal, Qt, QSize, QPoint, QTimer, QEvent, QRect, QRectF, QSizeF, QPointF
 from qgis.PyQt.QtGui import QColor, QPalette, QIcon, QPainter, QPen, QInputEvent, QMouseEvent, QWheelEvent, QCloseEvent, QFontInfo, QPixmap, QPainterPath, QScreen
 from qgis.PyQt.QtWidgets import QGraphicsDropShadowEffect, QStyleOptionTabWidgetFrame, QStyle, QStylePainter, QLayout, QGridLayout, QLayoutItem
-from qgis.gui import QgsColorWidget, QgsColorBox, QgsColorRampWidget, QgsColorWheel, QgsColorWidget, QgsColorTextWidget
+from qgis.gui import QgsColorWidget, QgsColorBox, QgsColorRampWidget, QgsColorWheel, QgsColorWidget, QgsColorTextWidget, QgsCollapsibleGroupBox
 from qgis.core import QgsApplication
 from qgis.utils import iface
 from typing import Callable
@@ -51,6 +51,11 @@ class ToolButton(QToolButton):
         if icon is not None:
             self.setIcon(icon)
 
+def globalPos(a0: QInputEvent) -> QPoint:
+    if hasattr(a0, "globalPosition"):
+        return a0.globalPosition().toPoint()
+    return a0.globalPos()
+
 class Label(QLabel):
     clicked = pyqtSignal()
     def __init__(self, text, *args, **kwargs):
@@ -61,7 +66,8 @@ class Label(QLabel):
         self.pressed = True
         return super().mousePressEvent(ev)
     def mouseMoveEvent(self, ev):
-        self.pressed = False
+        if not self.rect().contains(self.mapFromGlobal(globalPos(ev))):
+            self.pressed = False
         return super().mouseMoveEvent(ev)
     def mouseReleaseEvent(self, ev):
         if self.pressed:
@@ -90,11 +96,6 @@ class Border(QWidget):
     def setWidth(self, width: float):
         self._width = width
         self.repaint()
-
-def globalPos(a0: QInputEvent) -> QPoint:
-    if hasattr(a0, "globalPosition"):
-        return a0.globalPosition().toPoint()
-    return a0.globalPos()
 
 class DragableWidget(QWidget):
     movedPosition = pyqtSignal(QPoint)
@@ -222,7 +223,6 @@ class simpleGridLayout(QGridLayout):
 
     def addLayout(self, layout: QLayout, index: int, rowSpan: int = None, columnSpan: int = None, alignment: Qt.AlignmentFlag = None):
         return super().addLayout(*self._add(layout, index), **kwargMaker(rowSpan=rowSpan, columnSpan=columnSpan, alignment=alignment))
-
 
 class SimpleInfoWidget(DragableWidget):
     activeChange = pyqtSignal(bool)
@@ -670,3 +670,26 @@ class SimpleTextEdit(QTextEdit):
     def append(self, text):
         super().append(text)
         self.appendedText.emit(text)
+
+class simpleCollapsibleGroupBox(QgsCollapsibleGroupBox):
+    def __init__(self, title: str, parent = None, settings = None):
+        super().__init__(".", **kwargMaker(parent=parent, settings=settings))
+        self.titlelabel = Label(title, self)
+        self.titlelabel.setAutoFillBackground(True)
+        self.titlelabel.adjustSize()
+        titlerect = self.titleRect()
+        self.titlelabel.move(titlerect.x() + 20, titlerect.y())
+        self.collapsedStateChanged.connect(lambda: (self.titlelabel.show(), self.titlelabel.raise_()))
+        self.titlelabel.clicked.connect(lambda: self.setCollapsed(not self.isCollapsed()))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.titlelabel.show()
+        self.titlelabel.raise_()
+
+    def setTitle(self, title: str):
+        self.titlelabel.setText(title)
+        self.titlelabel.adjustSize()
+
+    def title(self):
+        return self.titlelabel.text()

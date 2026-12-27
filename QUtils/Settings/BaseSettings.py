@@ -1,6 +1,6 @@
 from qgis.core import QgsSettings
 from qgis.PyQt import sip
-from qgis.PyQt.QtWidgets import QCheckBox, QGridLayout, QVBoxLayout, QLabel, QLayout, QWidget
+from qgis.PyQt.QtWidgets import QCheckBox, QVBoxLayout, QLabel, QLayout, QWidget
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtCore import pyqtSignal, pyqtBoundSignal, QTimer, QObject
 from typing import Any, Callable, overload, Protocol, Final

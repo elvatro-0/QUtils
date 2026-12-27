@@ -116,7 +116,7 @@ class FeedbackWidgetSettings(BaseVGridSection):
         settingskey = "Feedback_Widget_Settings/log_Name"
         settingslabel = "Processing Log Name"
         settingsdefault = "Log"
-        tooltip = "FeedbackWidgets Processing Log widget's name"
+        tooltip = "FeedbackWidgets Processing Log's tab name"
 
 class PrettyErrorHandling(QVBoxLayout, Settings):
     settingskey = "Pretty_Error_Handling"
