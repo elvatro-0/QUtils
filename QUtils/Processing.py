@@ -697,6 +697,7 @@ class VectorProcessing(BaseLayerProcesser):
         :return: VectorProcessing(FlexibleVectorLayer) Object
         """
         printfeedback |= FROM_SETTINGS
+        segments |= FROM_SETTINGS
 
         ringsize = diameter / 2 / rings
         geomlist = []
