@@ -165,13 +165,15 @@ class SettingsWidget(QWidget):
     def show(self):
         super().show()
         self.fitSize()
+        if self.messagequeue and self.messagebar.isHidden():
+            self.pushMessage(*self.messagequeue.pop(0))
 
     def fitSize(self):
         if not (self.isMaximized() or self.isFullScreen()):
             QTimer.singleShot(0, lambda: self.resize(self.width(), self.page.minimumSize().height()))
 
     def pushMessage(self, message: str, msc: int = None):
-        if not self.messagebar.isHidden():
+        if not self.messagebar.isHidden() or not self.isVisible():
             self.messagequeue.append((message, msc))
             return None
         self.messagetimer.stop()
