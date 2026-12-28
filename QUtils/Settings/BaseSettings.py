@@ -255,7 +255,7 @@ class BaseRadioSection(QVBoxLayout):
             self.settings_layout.addWidget(setting)
             setting.hide()
             button = QRadioButton()
-            button.setToolTip(getattr(button, "buttontooltip", ""))
+            button.setToolTip(getattr(setting, "buttontooltip", ""))
             button.setText(setting.settingslabel)
             if starbuttons:
                 setting.settingStaged.connect(lambda *x, s=setting, b=button: self.starButton(s, b))
@@ -269,7 +269,7 @@ class BaseRadioSection(QVBoxLayout):
         self.settings[currentid].show()
 
     def starButton(self, setting: Settings, button: QRadioButton):
-        if self.__class__ in setting.getSettingsStaging().keys():
+        if setting.__class__ not in setting.getSettingsStaging().keys():
             button.setText(button.text().removeprefix("● "))
         elif "●" not in button.text():
             button.setText("● " + button.text())
