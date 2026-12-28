@@ -205,6 +205,14 @@ class DragableWidget(QWidget):
             self.preview.close()
         return super().closeEvent(a0)
 
+class simpleVLabelLayout(QVBoxLayout):
+    def __init__(self, label: str, parent: QWidget = None):
+        super().__init__(*argMaker(parent))
+        self.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        self.label = QLabel(label)
+        self.label.adjustSize()
+        self.addWidget(self.label)
+
 class simpleGridLayout(QGridLayout):
     def __init__(self, parent: QWidget = None, columns = 4):
         super().__init__(*argMaker(parent))

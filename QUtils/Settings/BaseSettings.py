@@ -9,7 +9,7 @@ from enum import Enum
 from dataclasses import dataclass
 from functools import wraps
 
-from QUtils.Internal.BaseWidgets import ColourWidget, SimpleLineEdit, simpleGridLayout, argMaker
+from QUtils.Internal.BaseWidgets import ColourWidget, SimpleLineEdit, simpleGridLayout, argMaker, simpleVLabelLayout
 
 
 #========================================================================================================#
@@ -295,14 +295,6 @@ class BaseSettingsWidget:
     def __init__(self):
         if self.tooltip: self.setToolTip(self.tooltip)
 
-class BaseVLabelLayout(QVBoxLayout):
-    def __init__(self, label: str, parent: QWidget = None):
-        super().__init__(*argMaker(parent))
-        self.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
-        self.label = QLabel(label)
-        self.label.adjustSize()
-        self.addWidget(self.label)
-
 class BaseCheckBox(QCheckBox, BaseSettingsWidget):
     settingslabel: str
     settingstype = bool
@@ -343,7 +335,7 @@ class BaseLineEdit(QWidget, BaseSettingsWidget):
     settingStaged = pyqtSignal(str)
     def __init__(self):
         super().__init__()
-        self.page = BaseVLabelLayout(self.settingslabel, self)
+        self.page = simpleVLabelLayout(self.settingslabel, self)
         self.lineedit = SimpleLineEdit(self)
         self.page.addWidget(self.lineedit)
         self.bind(self.lineedit.setText, self.lineedit.textChanged)
@@ -409,7 +401,7 @@ class BaseComboBox(QWidget, BaseSettingsWidget):
     settingStaged = pyqtSignal(int)
     def __init__(self):
         super().__init__()
-        self.page = BaseVLabelLayout(self.settingslabel, self)
+        self.page = simpleVLabelLayout(self.settingslabel, self)
         self.combobox = QComboBox()
         self.page.addWidget(self.combobox)
 
@@ -427,7 +419,7 @@ class BaseIntBox(QWidget, BaseSettingsWidget):
     settingStaged = pyqtSignal(int)
     def __init__(self):
         super().__init__()
-        self.page = BaseVLabelLayout(self.settingslabel, self)
+        self.page = simpleVLabelLayout(self.settingslabel, self)
         self.spinbox = QgsSpinBox()
         self.spinbox.setRange(self.minvalue, self.maxvalue)
         self.page.addWidget(self.spinbox)
@@ -443,7 +435,7 @@ class BaseFloatBox(QWidget, BaseSettingsWidget):
     settingStaged = pyqtSignal(float)
     def __init__(self):
         super().__init__()
-        self.page = BaseVLabelLayout(self.settingslabel, self)
+        self.page = simpleVLabelLayout(self.settingslabel, self)
         self.spinbox = QgsDoubleSpinBox()
         self.spinbox.setRange(self.minvalue, self.maxvalue)
         self.page.addWidget(self.spinbox)
