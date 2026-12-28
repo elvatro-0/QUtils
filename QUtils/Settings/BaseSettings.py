@@ -60,23 +60,24 @@ def ShownSettings(outer):
     return outer
 
 def LateBind(outer):
-    def lateBind(self, setter: Callable[[Any], None], changesignal: pyqtBoundSignal):
+    def bind(self, setter: Callable[[Any], None], changesignal: pyqtBoundSignal):
         self._setter_save = setter
         self._change_signal_save = changesignal
 
     def __init_subclass__(cls, **kwargs):
         super(outer, cls).__init_subclass__(**kwargs)
         original_init = cls.__init__
+        original_bind = cls.bind
 
         @wraps(original_init)
         def __init__(self, *args, **kwargs):
             original_init(self, *args, **kwargs)
             if type(self) is cls:
-                self.bind(self._setter_save, self._change_signal_save)
+                original_bind(self, self._setter_save, self._change_signal_save)
 
         cls.__init__ = __init__
+        cls.bind = bind
 
-    outer.lateBind = lateBind
     outer.__init_subclass__ = classmethod(__init_subclass__)
     return outer
 
@@ -365,7 +366,7 @@ class BaseSlider(QWidget, BaseSettingsWidget):
         self.options: list[QLabel] = []
         self.maxlabelwidth = 0
 
-        self.lateBind(self.slider.setValue, self.slider.valueChanged)
+        self.bind(self.slider.setValue, self.slider.valueChanged)
 
     def addOption(self, label: str, tooltip: str):
         _label = QLabel(label, self)
@@ -405,7 +406,7 @@ class BaseComboBox(QWidget, BaseSettingsWidget):
         self.combobox = QComboBox()
         self.page.addWidget(self.combobox)
 
-        self.lateBind(self.combobox.setCurrentIndex, self.combobox.currentIndexChanged)
+        self.bind(self.combobox.setCurrentIndex, self.combobox.currentIndexChanged)
 
     def addItem(self, text: str):
         self.combobox.addItem(text)
