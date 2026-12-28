@@ -86,7 +86,7 @@ class VectorProcessingSettings(BaseVGridSection):
 
     class FieldCalculatorFieldLength(BaseIntBox, Settings):
         settingskey = "Processing/Vector/Field_Calculator_Field_Length"
-        settingslabel = "Field Calculator Field Length"
+        settingslabel = "Field Calculator Length"
         settingsdefault = 0
         tooltip = "The default value for FieldCalculator's field_length argument"
         maxvalue = 999999999
@@ -94,7 +94,7 @@ class VectorProcessingSettings(BaseVGridSection):
 
     class FieldCalculatorFieldPrecision(BaseIntBox, Settings):
         settingskey = "Processing/Vector/Field_Calculator_Field_Precision"
-        settingslabel = "Field Calculator Field Precision"
+        settingslabel = "Field Calculator Precision"
         settingsdefault = 0
         tooltip = "The default value for FieldCalculator's field_precision argument"
         maxvalue = 999999999
@@ -245,7 +245,7 @@ class ColourSettings(BaseRadioSection):
     setcollapsed = True
     shownsettingkey = "Colour_Settings/Shown_Setting"
     def __init__(self, parent):
-        super().__init__(parent, False)
+        super().__init__(parent)
         buttonsize = QSize(int(self.settings[0].minimumWidth() * 0.13), int(self.settings[0].minimumHeight() * 0.08))
         for id, setting in enumerate(self.settings):
             setting.resetbutton = PushButton(buttonsize, "Reset")
@@ -253,14 +253,14 @@ class ColourSettings(BaseRadioSection):
             setting.resetbutton.clicked.connect(lambda: self.settings[self.buttons.checkedId()].setColor(QColor(self.settings[self.buttons.checkedId()].settingsdefault)))
             setting.bottomlayout_lower.addWidget(setting.resetbutton)
             button = self.buttons.button(id)
-            setting.staged_colour.colorChanged.connect(lambda *x, s=setting, b=button: self.starButton(s, b))
+            setting.staged_colour.colorChanged.connect(lambda *x, s=setting, b=button: self.Right_starButton(s, b))
             setting.tabs.currentChanged.connect(self.updateTabs)
 
-    def starButton(self, setting: ColourPickerBase, button: QRadioButton):
+    def Right_starButton(self, setting: ColourPickerBase, button: QRadioButton):
         if setting.staged_colour.color().name() == setting.current_colour.color().name():
-            button.setText(button.text().removeprefix("● "))
+            button.setText(button.text().removesuffix(" ●"))
         elif "●" not in button.text():
-            button.setText("● " + button.text())
+            button.setText(button.text() + " ●")
 
     def updateTabs(self, id: int):
         for setting in self.settings:
