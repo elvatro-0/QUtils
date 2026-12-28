@@ -463,8 +463,8 @@ class SettingsFlag(Enum):
     def __repr__(self):
         return self.name
 
-    def __getitem__[S](self, setting: type[SettingsType[S]]) -> FromSettings[S]:
-        return FromSettings(setting)
+    def __getitem__[S](self, setting: type[SettingsType[S]] | tuple[type[SettingsType[S]], slice]) -> FromSettings[S]:
+        return FromSettings(setting[0] if isinstance(setting, tuple) else setting)
 
     @staticmethod
     @overload
@@ -475,5 +475,7 @@ class SettingsFlag(Enum):
     @staticmethod
     def __ror__(other):
         return other() if isinstance(other, FromSettings) else other 
-    
+
+default = ...
+
 FROM_SETTINGS: Final = SettingsFlag.FROM_SETTINGS

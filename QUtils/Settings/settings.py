@@ -305,6 +305,7 @@ class ColourSettings(BaseRadioSection):
 
 __all__ = [
     "FROM_SETTINGS",
+    "default",
     "GlobalDefaultValues",
     "PrettyErrorHandling",
     "FeatureProcessingSettings",

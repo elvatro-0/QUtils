@@ -83,7 +83,7 @@ from .Internal.BaseWidgets import(
     SimpleTextEdit
 )
 from .Storage import *
-from .Settings import FROM_SETTINGS, FeedbackWidgetSettings
+from .Settings import FROM_SETTINGS, default, FeedbackWidgetSettings
 
 __author__ = "Roxanne Minerals"
 __version__ = 1.1
@@ -347,7 +347,7 @@ class Timer(QTimer):
 
 class FeedbackWidget(QWidget):
     """A mimic of the processing dialog's log, progress bar and cancel button, for use in the python console"""
-    def __init__(self, feedback: Feedback, parent = None, withtabs: bool = FROM_SETTINGS[FeedbackWidgetSettings.WithTabs], tabname: str = FROM_SETTINGS[FeedbackWidgetSettings.LogName]):
+    def __init__(self, feedback: Feedback, parent = None, withtabs: bool = FROM_SETTINGS[FeedbackWidgetSettings.WithTabs, default:False], tabname: str = FROM_SETTINGS[FeedbackWidgetSettings.LogName, default:'Log']):
         withtabs |= FROM_SETTINGS
         tabname |= FROM_SETTINGS
         self.elapsed = QElapsedTimer()
