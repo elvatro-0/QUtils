@@ -185,7 +185,7 @@ class SettingsWidget(QWidget):
     def hideMessageBar(self):
         self.messagetimer.stop()
         self.messagebar.hide()
-        if self.messagequeue:
+        if self.messagequeue and not self.isHidden():
             self.pushMessage(*self.messagequeue.pop(0))
 
     def settingsDisabled(self, disable: bool):
