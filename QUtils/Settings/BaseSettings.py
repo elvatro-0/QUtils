@@ -195,21 +195,27 @@ class Settings:
 settingsStaging: dict[type[Settings], Any] = {}
 
     #-------------------------------------------------------#
-    #>>>>>>>>>>>>>>>>>  Global Defaults  <<<<<<<<<<<<<<<<<<<#
+    #>>>>>>>>>>>>>>>>>  Special Classes  <<<<<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
 
-@IgnoreGlobalOverides
-class GlobalDefaultValues(QObject, Settings):
-    settingskey = "Use_Global_Default_Values"
-    settingsdefault = False
-    settingstype = bool
-    settingChanged = pyqtSignal(bool)
+class HeadlessBound(QObject):
     settingsisUI = False
+    settingskey: str
+    settingsdefault: Any
+    settingstype: type[object]
+    settingChanged: pyqtBoundSignal
     def __init__(self, parent):
         super().__init__(parent)
         none = lambda x: None
         none.connect = lambda *x: None
         self.bind(none, none)
+
+@IgnoreGlobalOverides
+class GlobalDefaultValues(HeadlessBound, Settings):
+    settingskey = "Use_Global_Default_Values"
+    settingsdefault = False
+    settingstype = bool
+    settingChanged = pyqtSignal(bool)
 
 #========================================================================================================#
 #---------------------------------------------Base Sections----------------------------------------------#

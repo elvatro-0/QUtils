@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 from QUtils import QUtilsIcon
 from QUtils.Widgets import paintedSimpleInfoWidget, PushButton, ToolButton
 from QUtils.Internal.BaseWidgets import TopMessageWidget, simpleCollapsibleGroupBox
-from .settings import Settings, GlobalDefaultValues
+from .settings import Settings, GlobalDefaultValues, HeadlessBound
 widgets = Settings.__subclasses__()
 
 class SettingsWidget(QWidget):
@@ -31,8 +31,9 @@ class SettingsWidget(QWidget):
         self.page.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         self.box = QFormLayout()
         self.box.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
-        self.registeredsettings: dict[str, Settings] = {}
-        self.registeredsettings_sections: dict[str | type, QgsCollapsibleGroupBox] = {}
+        self.registered_settings: dict[str, Settings] = {}
+        self.registered_settings_sections: dict[str | type, QgsCollapsibleGroupBox] = {}
+        self.registered_headless_settings: dict[str, Settings] = {}
 
         def connect(setting: Settings, section: QgsCollapsibleGroupBox = None):
             if setting.settingsCanceled is not None:
@@ -46,28 +47,28 @@ class SettingsWidget(QWidget):
         def newSection(widget: type[Settings]):
             section = widget.settingssection
             sectionname = getattr(section, "sectionname", section)
-            if sectionname in self.registeredsettings_sections.keys():
+            if sectionname in self.registered_settings_sections.keys():
                 if isinstance(section, str):
-                    setting = self.registeredsettings[widget.settingskey]
-                    collapsebox = self.registeredsettings_sections[sectionname]
+                    setting = self.registered_settings[widget.settingskey]
+                    collapsebox = self.registered_settings_sections[sectionname]
                     collapsebox._layout.settings.append(setting)
                     collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", setting)
                     connect(setting, collapsebox)
                 return None
             
             collapsebox = simpleCollapsibleGroupBox(f"<b>{sectionname}</b>")
-            self.registeredsettings_sections[sectionname] = collapsebox
+            self.registered_settings_sections[sectionname] = collapsebox
             collapsebox.setCollapsed(getattr(section, "setcollapsed", True))
 
             if isinstance(section, type) and issubclass(section, QLayout):
                 collapsebox._layout = section(collapsebox)
                 for setting in collapsebox._layout.settings:
-                    self.registeredsettings[setting.settingskey] = setting
+                    self.registered_settings[setting.settingskey] = setting
                     connect(setting, collapsebox)
             else:
                 collapsebox._layout = QFormLayout(collapsebox)
                 collapsebox._layout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
-                setting = self.registeredsettings[widget.settingskey]
+                setting = self.registered_settings[widget.settingskey]
                 collapsebox._layout.settings = [setting]
                 collapsebox._layout.addRow(f"<b>{widget.settingslabel}</b>", setting)
                 connect(setting, collapsebox)
@@ -105,13 +106,16 @@ class SettingsWidget(QWidget):
             if widget.settingskey == "Use_Global_Default_Values":
                 self.globalOveride = widget(self)
                 self.globalOveride.settingChanged.connect(self.settingsDisabled)
+                continue
 
             if not widget.settingsisUI:
+                if issubclass(widget, HeadlessBound):
+                    self.registered_headless_settings[widget.settingskey] = widget(self)
                 continue
             
             if not isinstance(widget.settingssection, type):
                 setting = widget()
-                self.registeredsettings[widget.settingskey] = setting
+                self.registered_settings[widget.settingskey] = setting
                 rowargs = (f"<b>{widget.settingslabel}</b>", setting)
             if widget.settingssection is not None:
                 section = newSection(widget)
@@ -183,7 +187,7 @@ class SettingsWidget(QWidget):
             self.pushMessage(*self.messagequeue.pop(0))
 
     def settingsDisabled(self, disable: bool):
-        for setting in self.registeredsettings.values():
+        for setting in self.registered_settings.values():
             setting.setEnabled(not disable)
         self.bottom.setVisible(not disable)
         self.globalsmessage.setVisible(disable)
@@ -209,7 +213,7 @@ class SettingsWidget(QWidget):
             section.setTitle(f"● {section.title()}")
 
     def resetSettings(self):
-        for setting in self.registeredsettings.values():
+        for setting in self.registered_settings.values():
             setting.stage(setting.settingsdefault)
 
     def resizeEvent(self, a0):
