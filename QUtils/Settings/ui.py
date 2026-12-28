@@ -127,7 +127,7 @@ class SettingsWidget(QWidget):
 
         self.setglobalskeybind =  QShortcut(QKeySequence(Qt.Modifier.CTRL | Qt.Modifier.ALT | Qt.Key.Key_G), self, lambda: GlobalDefaultValues.setting(True))
 
-        self.messagebar = TopMessageWidget(raised=True, parent=self, roundness=(6, 6), colour="#263850", border="#252C36", stretch=10)
+        self.messagebar = TopMessageWidget(raised=True, parent=self, roundness=(6, 6), colour="#263850", textcolour="#e7e7e7", border="#252C36", stretch=10)
         self.messagebar.hide()
         self.messagetimer = QTimer(self)
         self.messagetimer.timeout.connect(self.hideMessageBar)
