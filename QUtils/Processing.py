@@ -819,6 +819,7 @@ class VectorProcessing(BaseLayerProcesser):
         :param output: Output file path string | Default Temporary Memory Output
         :return: RasterProcessing(FlexibleRasterLayer) Object
         """
+        nodata |= FROM_SETTINGS
         _return: RasterProcessing = self.setRETURN_CLS(RasterProcessing, 1).run(
                 "gdal:rasterize", {
                     'INPUT':"__self__",
