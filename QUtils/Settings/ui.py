@@ -160,7 +160,6 @@ class SettingsWidget(QWidget):
 
         global SETTINGSWIDGET
         SETTINGSWIDGET = self
-        self._dofit = False
 
     def show(self):
         super().show()
@@ -229,6 +228,11 @@ class SettingsWidget(QWidget):
         self.cancelbutton.clickedBool.emit(False)
         self.setWindowTitle(self.windowTitle().removeprefix("● "))
         return super().closeEvent(a0)
+
+    def deleteLater(self):
+        global SETTINGSWIDGET
+        SETTINGSWIDGET = None
+        return super().deleteLater()
 
 class SettingsAction(QAction):
     def __init__(self, iface):
