@@ -455,10 +455,11 @@ class BaseFloatBox(QWidget, BaseSettingsWidget):
 
 class BaseRasterCreationOptions(simpleRasterCreationOptionsWidget):
     settingstype = str
+    settingslabel = "Creation Options"
     settingChanged = pyqtSignal(str)
     settingStaged = pyqtSignal(str)
     def __init__(self, parent = None):
-        self.addProfile_fromSettingsButton = PushButton() #pain
+        self.addProfile_fromSettingsButton = PushButton(tooltip="Save As Profile") #pain
         super().__init__(parent)
         self.profiles_save = {}
         self.addProfile(" ")
@@ -474,7 +475,7 @@ class BaseRasterCreationOptions(simpleRasterCreationOptionsWidget):
         self.top.insertWidget(4, self.addProfile_fromSettingsButton)
         self.profilebox.currentIndexChanged.connect(self.updateButtons)
 
-        self.top.addWidget(QLabel('<div style="font-size: 10pt;"><b>Creation Options</b></div>'))
+        self.top.addWidget(QLabel(f'<div style="font-size: 10pt;"><b>{self.settingslabel}</b></div>'))
 
         self.bind(self.setCurrent, self.optionsChanged)
 
@@ -540,14 +541,6 @@ class BaseRasterCreationOptions(simpleRasterCreationOptionsWidget):
         self._mouseOverCloseDialog = False
         self._addasstringnew = False
         self.isProfileFromsettings = False
-
-    def checkZeroIndex(self):
-        disable = bool(self.profilebox.currentIndex() == 0)
-        self.addProfile_fromSettingsButton.setVisible(disable and self.table.rowCount())
-        self.optionsaddbutton.setDisabled(disable)
-        self.optionsdeletebutton.setDisabled(disable)
-        self.deleteprofilebutton.setDisabled(disable)
-        self.updateButtons(disable)
 
     def updateButtons(self):
         disable = bool(self.profilebox.currentIndex() == 0)

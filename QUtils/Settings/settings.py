@@ -121,7 +121,6 @@ class RasterProcessingSettings(BaseVGridSection):
         self.addType(BaseCheckBox, 4)
         self.addType(BaseFloatBox, 4)
         self.addType(BaseRasterCreationOptions, 1)
-        
 
     class PeakShowTable(BaseCheckBox, Settings):
         settingskey = "Processing/Raster/Peak_Show_Table"
@@ -139,7 +138,6 @@ class RasterProcessingSettings(BaseVGridSection):
 
     class CreationOptions(BaseRasterCreationOptions, Settings):
         settingskey = "Processing/Raster/Creation_Options"
-        settingslabel = "Creation Options"
         settingsdefault = ""
 
 @ClassSection

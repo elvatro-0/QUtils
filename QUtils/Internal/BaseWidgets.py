@@ -777,15 +777,17 @@ class simpleRasterCreationOptionsWidget(QWidget):
         self.table.itemChanged.connect(lambda: self.setProfile(self.profilebox.currentIndex(), self.getTable()))
         self.optionsdeletebutton.clicked.connect(lambda: self.setProfile(self.profilebox.currentIndex(), self.getTable()))
         self.optionsaddbutton.setDisabled(True)
+        self.optionsaddbutton.setToolTip("Add Row")
         self.optionsdeletebutton.setDisabled(True)
+        self.optionsdeletebutton.setToolTip("Delete Row")
 
         self.page = QVBoxLayout(self)
         self.page.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
 
-        self.addprofilebutton = QPushButton()
+        self.addprofilebutton = PushButton(tooltip="New Profile")
         self.addprofilebutton.setIcon(self.optionsaddbutton.icon())
         self.addprofilebutton.clicked.connect(lambda: self._addProfileDialog())
-        self.deleteprofilebutton = QPushButton()
+        self.deleteprofilebutton = PushButton(tooltip="Delete Profile")
         self.deleteprofilebutton.setIcon(self.optionsdeletebutton.icon())
         self.deleteprofilebutton.clicked.connect(lambda: self.deleteProfile(self.profilebox.itemText(self.profilebox.currentIndex())))
 
@@ -794,7 +796,7 @@ class simpleRasterCreationOptionsWidget(QWidget):
         self.addProfileDialog = SimpleLineEdit()
         self.addProfileDialog.setPlaceholderText("Profile name")
         self.addProfileDialog.editingFinished.connect(self.addDialogFinished)
-        self.addProfileDialog_close = PushButton()
+        self.addProfileDialog_close = PushButton(tooltip="Cancel")
         self.addProfileDialog_close.setIcon(closeIcon(self.palette().color(QPalette.ColorRole.Text).name()))
         self.addProfileDialog_close.clicked.connect(lambda: self._addProfileDialog(True))
         self.addProfileDialog_close.mouseOver.connect(lambda over: setattr(self, "_mouseOverCloseDialog", over))
