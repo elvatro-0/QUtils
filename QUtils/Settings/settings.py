@@ -120,6 +120,7 @@ class RasterProcessingSettings(BaseVGridSection):
         super().__init__(parent)
         self.addType(BaseCheckBox, 4)
         self.addType(BaseFloatBox, 4)
+        self.addType(BaseRasterCreationOptions, 1)
         
 
     class PeakShowTable(BaseCheckBox, Settings):
@@ -135,6 +136,11 @@ class RasterProcessingSettings(BaseVGridSection):
         tooltip = "The default no data value for all RasterProcessing methods"
         maxvalue = 999999999
         minvalue = -999999999
+
+    class CreationOptions(BaseRasterCreationOptions, Settings):
+        settingskey = "Processing/Raster/Creation_Options"
+        settingslabel = "Creation Options"
+        settingsdefault = ""
 
 @ClassSection
 class FeatureProcessingSettings(BaseCheckBoxSection):

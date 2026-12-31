@@ -10,12 +10,59 @@ from qgis.PyQt.QtWidgets import (
     QPushButton,
     QToolButton,
     QLineEdit,
-    QTextEdit
+    QTextEdit,
+    QGraphicsDropShadowEffect,
+    QStyleOptionTabWidgetFrame,
+    QStyle,
+    QStylePainter, 
+    QLayout,
+    QGridLayout,
+    QLayoutItem,
+    QComboBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QStyledItemDelegate
 )
-from qgis.PyQt.QtCore import pyqtSignal, Qt, QSize, QPoint, QTimer, QEvent, QRect, QRectF, QSizeF, QPointF
-from qgis.PyQt.QtGui import QColor, QPalette, QIcon, QPainter, QPen, QInputEvent, QMouseEvent, QWheelEvent, QCloseEvent, QFontInfo, QPixmap, QPainterPath, QScreen
-from qgis.PyQt.QtWidgets import QGraphicsDropShadowEffect, QStyleOptionTabWidgetFrame, QStyle, QStylePainter, QLayout, QGridLayout, QLayoutItem
-from qgis.gui import QgsColorWidget, QgsColorBox, QgsColorRampWidget, QgsColorWheel, QgsColorWidget, QgsColorTextWidget, QgsCollapsibleGroupBox
+from qgis.PyQt.QtCore import (
+    pyqtSignal,
+    Qt,
+    QSize,
+    QPoint,
+    QTimer,
+    QEvent,
+    QRect,
+    QRectF,
+    QSizeF,
+    QPointF,
+    QRegularExpression,
+    QObject
+)
+from qgis.PyQt.QtGui import (
+    QColor,
+    QPalette,
+    QIcon,
+    QPainter,
+    QPen,
+    QInputEvent,
+    QMouseEvent,
+    QWheelEvent,
+    QCloseEvent, 
+    QFontInfo,
+    QPixmap,
+    QPainterPath,
+    QScreen,
+    QRegularExpressionValidator
+)
+from qgis.gui import (
+    QgsColorWidget,
+    QgsColorBox,
+    QgsColorRampWidget,
+    QgsColorWheel,
+    QgsColorWidget, 
+    QgsColorTextWidget,
+    QgsCollapsibleGroupBox,
+    QgsRasterFormatSaveOptionsWidget
+)
 from qgis.core import QgsApplication
 from qgis.utils import iface
 from typing import Callable
@@ -30,9 +77,10 @@ def kwargMaker(**kwargs):
 class PushButton(QPushButton):
     mouseOver = pyqtSignal(bool)
     clickedBool = pyqtSignal(bool)
-    def __init__(self, size: QSize, *args, tooltip = "", **kwargs):
+    def __init__(self, size: QSize = None, *args, tooltip = "", **kwargs):
         super().__init__(*args, **kwargs)
-        self.setFixedSize(size)
+        if size is not None:
+            self.setFixedSize(size)
         self.setToolTip(tooltip)
         self.clicked.connect(lambda: self.clickedBool.emit(True))
     def enterEvent(self, a0):
@@ -702,3 +750,246 @@ class simpleCollapsibleGroupBox(QgsCollapsibleGroupBox):
 
     def title(self):
         return self.titlelabel.text()
+
+class GDALTableDelegate(QStyledItemDelegate):
+    def createEditor(self, parent, option, index):
+        editor = QLineEdit(parent)
+        regex = QRegularExpression(r"[^=|]*")
+        editor.setValidator(QRegularExpressionValidator(regex, editor))
+        return editor
+
+class GDALCreationOptionsStringValidator(QRegularExpressionValidator):
+    def __init__(self, parent: QObject = None):
+        pair = r"(?:[^=|]+=[^=|]*|=[^=|]+)"
+        regex = QRegularExpression(rf"{pair}(?:\|{pair})*")
+        super().__init__(regex, parent)
+
+class simpleRasterCreationOptionsWidget(QWidget):
+    optionsChanged = pyqtSignal(str)
+    def __init__(self, parent: QWidget = None):
+        super().__init__(parent)
+        self.saveoptions_widget = QgsRasterFormatSaveOptionsWidget(type=QgsRasterFormatSaveOptionsWidget.Type.Default)
+        self.optionsaddbutton = self.saveoptions_widget.findChild(QPushButton, "mOptionsAddButton")
+        self.optionsdeletebutton = self.saveoptions_widget.findChild(QPushButton, "mOptionsDeleteButton")
+        self.table = self.saveoptions_widget.findChild(QTableWidget, "mOptionsTable")
+        self.table.setItemDelegate(GDALTableDelegate(self.table))
+
+        self.table.itemChanged.connect(lambda: self.setProfile(self.profilebox.currentIndex(), self.getTable()))
+        self.optionsdeletebutton.clicked.connect(lambda: self.setProfile(self.profilebox.currentIndex(), self.getTable()))
+        self.optionsaddbutton.setDisabled(True)
+        self.optionsdeletebutton.setDisabled(True)
+
+        self.page = QVBoxLayout(self)
+        self.page.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+
+        self.addprofilebutton = QPushButton()
+        self.addprofilebutton.setIcon(self.optionsaddbutton.icon())
+        self.addprofilebutton.clicked.connect(lambda: self._addProfileDialog())
+        self.deleteprofilebutton = QPushButton()
+        self.deleteprofilebutton.setIcon(self.optionsdeletebutton.icon())
+        self.deleteprofilebutton.clicked.connect(lambda: self.deleteProfile(self.profilebox.itemText(self.profilebox.currentIndex())))
+
+        from QUtils.Widgets import closeIcon, downAddArrow, rotateIcon
+        self._mouseOverCloseDialog = False
+        self.addProfileDialog = SimpleLineEdit()
+        self.addProfileDialog.setPlaceholderText("Profile name")
+        self.addProfileDialog.editingFinished.connect(self.addDialogFinished)
+        self.addProfileDialog_close = PushButton()
+        self.addProfileDialog_close.setIcon(closeIcon(self.palette().color(QPalette.ColorRole.Text).name()))
+        self.addProfileDialog_close.clicked.connect(lambda: self._addProfileDialog(True))
+        self.addProfileDialog_close.mouseOver.connect(lambda over: setattr(self, "_mouseOverCloseDialog", over))
+        self.addProfileDialog_close.hide()
+        self.addProfileDialog.hide()
+
+        self.top = QHBoxLayout()
+        self.profilelabel = QLabel('<div style="font-size: 10pt;"><b>Profiles</b></div>')
+        self.profilelabel.adjustSize()
+        self.top.addWidget(self.profilelabel)
+        self.top.addWidget(self.addprofilebutton)
+        self.top.addWidget(self.deleteprofilebutton)
+        self.top.addWidget(self.addProfileDialog_close)
+        self.top.addStretch(1)
+
+        self.profilebox = QComboBox()
+        self.profilebox.currentIndexChanged.connect(lambda i: self.setTable(self.getProfile(i)))
+
+        self.validatebutton = QPushButton("Validate")
+        self.validatebutton.clicked.connect(self.validate)
+        self.validatebutton.setDisabled(True)
+
+        self.addAsStringDialog = SimpleLineEdit()
+        self.addAsStringDialog.setValidator(GDALCreationOptionsStringValidator(self.addAsStringDialog))
+        self.addAsStringDialog.setPlaceholderText("GDAL Creation Options String")
+        self.addAsStringDialog.setMinimumWidth(165)
+        self.addAsStringDialog.textChanged.connect(self.updateAsStringButtons)
+        self.addAsString_ToCurrentButton = PushButton(tooltip="Add to current profile")
+        self.addAsString_ToCurrentButton.setIcon(rotateIcon(downAddArrow(), 180, 64))
+        self.addAsString_ToCurrentButton.clicked.connect(self.addAsStringToCurrent)
+        self.addAsString_ToNewButton = PushButton(tooltip="Add to new Profile")
+        self.addAsString_ToNewButton.setIcon(self.optionsaddbutton.icon())
+        self.addAsString_ToNewButton.clicked.connect(self.addAsStringToNew)
+
+        self.bottom = QHBoxLayout()
+        self.bottom.addWidget(self.optionsaddbutton)
+        self.bottom.addWidget(self.optionsdeletebutton)
+        self.bottom.addWidget(self.validatebutton)
+        self.bottom.addWidget(self.saveoptions_widget.findChild(QPushButton, "mOptionsHelpButton"))
+        self.bottom.addWidget(self.addAsStringDialog)
+        self.bottom.addWidget(self.addAsString_ToCurrentButton)
+        self.bottom.addWidget(self.addAsString_ToNewButton)
+
+        self.messagebar = BottomMessageWidget(raised=True, parent=self, roundness=(6, 6), colour="#263850", textcolour="#e7e7e7", border="#252C36")
+        self.messagebar.hide()
+        self.messagetimer = QTimer(self)
+        self.messagetimer.timeout.connect(self.messagebar.hide)
+        
+        self.page.addLayout(self.top)
+        self.page.addWidget(self.profilebox)
+        self.page.addWidget(self.addProfileDialog)
+        self.page.addWidget(self.table)
+        self.page.addWidget(self.messagebar)
+        self.page.addSpacing(5)
+        self.page.addLayout(self.bottom)
+
+        self._blocksetprofile = False
+        self._addasstringnew = False
+
+        self.profiles: dict[str, str] = {}
+        self.updateAsStringButtons()
+
+        #self.addProfile("Default", "THIS=THIS|THAT=THAT") #for testing
+        self.testbutton = PushButton()
+        self.testbutton.hide()
+        self.testbutton.clicked.connect(lambda: print(self.profiles))
+        self.bottom.addWidget(self.testbutton)
+
+    def validate(self):
+        validate = self.saveoptions_widget.validateOptions(False, True)
+        if validate: 
+            return self.pushMessage("Invalid creation options", 5000)
+        for row in range(self.table.rowCount()):
+            if self.table.item(row, 0) is None or not self.table.item(row, 0).text() or self.table.item(row, 1) is None or not self.table.item(row, 1).text():
+                return self.pushMessage("Invalid creation options", 5000)
+        return self.pushMessage("Valid", 3000)
+
+    def pushMessage(self, message: str, msec: int):
+        self.messagetimer.stop()
+        self.messagebar.setMessage(message)
+        self.messagebar.show()
+        self.messagetimer.start(msec)
+
+    def updateAsStringButtons(self):
+        self.addAsString_ToNewButton.setDisabled(not self.addAsStringDialog.hasAcceptableInput())
+        self.updateButtons()
+
+    def addAsStringToNew(self):
+        if not self.addAsStringDialog.hasAcceptableInput():
+            self.pushMessage("Invalid creation options", 5000)
+            return None
+        self._addasstringnew = True
+        self.pushMessage("Set Profile Name", 2500)
+        self._addProfileDialog()
+
+    def addAsStringToCurrent(self):
+        dialog = self.addAsStringDialog.text()
+        if not dialog: return None
+        if not self.addAsStringDialog.hasAcceptableInput():
+            self.pushMessage("Invalid creation options", 5000)
+            return None
+        table = self.getTable()
+        if table: table += "|"
+        table += dialog
+        self.setTable(table)
+        self.addAsStringDialog.clear()
+        self.pushMessage(f"Successfully added to {self.getProfileName(self.profilebox.currentIndex())}", 2500)
+
+    def addProfile(self, name: str, table: str = ""):
+        if name in self.profiles.keys():
+            self.pushMessage("Profile Already Exists", 3000)
+            return self.profilebox.setCurrentIndex(list(self.profiles.keys()).index(name))
+        self.profiles[name] = table
+        self.profilebox.addItem(name)
+        self.profilebox.setCurrentIndex(self.profilebox.count() - 1)
+        self.updateButtons()
+        self.pushMessage(f"Profile {self.profilebox.currentText()} Successfully Added", 3000)
+
+    def deleteProfile(self, name: str):
+        if name not in self.profiles.keys(): return None
+        index = list(self.profiles.keys()).index(name)
+        self.profiles.pop(name)
+        self.profilebox.removeItem(index)
+        self.updateButtons()
+
+    def addDialogFinished(self):
+        table = self.addAsStringDialog.text() if self._addasstringnew else ""
+        if not self._mouseOverCloseDialog and self.addProfileDialog.text().strip():
+            if self._addasstringnew and self.addProfileDialog.text() not in self.profiles.keys():
+                self.addAsStringDialog.clear()
+            self.addProfile(self.addProfileDialog.text(), table)
+        self._addProfileDialog(True)
+        self._mouseOverCloseDialog = False
+        self._addasstringnew = False
+
+    def updateButtons(self):
+        self.optionsaddbutton.setDisabled(not self.profiles)
+        self.optionsdeletebutton.setDisabled(not self.profiles)
+        self.validatebutton.setDisabled(not self.profiles)
+        self.addAsString_ToCurrentButton.setDisabled(not self.profiles or not self.addAsStringDialog.hasAcceptableInput())
+
+    def _addProfileDialog(self, close = False):
+        self.addProfileDialog.clear()
+        self.profilebox.setVisible(close)
+        self.deleteprofilebutton.setVisible(close)
+        self.addProfileDialog.setVisible(not close)
+        self.addProfileDialog_close.setVisible(not close)
+        if not close:
+            self.addProfileDialog.setFocus()
+
+    def whipeTable(self):
+        for row in range(self.table.rowCount()):
+            self.table.removeRow(0)
+
+    def setTable(self, table: str):
+        if table == self.getTable(): return None
+        self.whipeTable()
+        if not table:
+            self.optionsChanged.emit("")
+            return None
+        rows = table.split("|")
+        self.table.setRowCount(len(rows))
+        self._blocksetprofile = True
+        for row, rowtext in enumerate(rows):
+            left, right = tuple(rowtext.split("="))
+            self.table.setItem(row, 0, QTableWidgetItem(left))
+            self.table.setItem(row, 1, QTableWidgetItem(right))
+        self._blocksetprofile = False
+        self.setProfile(self.profilebox.currentIndex(), table)
+
+    def setProfile(self, index: int, table: str):
+        if self._blocksetprofile: return None
+        profilename = self.getProfileName(index)
+        if profilename is None: return None
+        self.profiles[profilename] = table
+        self.optionsChanged.emit(table)
+
+    def getTable(self):
+        table = "|".join([
+            f"{self.table.item(row, 0).text() if self.table.item(row, 0) else ""}="
+            f"{self.table.item(row, 1).text() if self.table.item(row, 1) else ""}"
+            for row in range(self.table.rowCount())])
+        return "" if table == "=" else table
+
+    def getProfile(self, index: int):
+        if len(self.profiles) - 1 < index or index < 0: return None
+        return list(self.profiles.values())[index]
+
+    def getProfileName(self, index: int):
+        if len(self.profiles) - 1 < index or index < 0: return None
+        return list(self.profiles.keys())[index]
+
+
+class TestWidget(QWidget):
+    def __init__(self):
+        super().__init__(iface.mainWindow(), Qt.WindowType.Window)
+        self.page = QVBoxLayout(self)
+        self.page.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)

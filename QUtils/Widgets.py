@@ -1224,3 +1224,13 @@ def dropIcon():
     <text x="5.194" y="10.97" fill="#ffc73f" font-family="Bahnschrift" font-size="7.88px" style="font-variation-settings:'wdth' 87,'wght' 700" xml:space="preserve">{ }</text>
     </svg>""", 192
     )
+def downAddArrow():
+    return svgIcon(
+    b"""<svg width="16mm" height="16mm" version="1.1" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke-linecap="round">
+    <path d="m8 13.745-5.7466-3.9032m5.7466 3.9032 5.7466-3.9032m-5.7466-7.587v11.49" stroke="#ff6cbb" stroke-width="4.5068" style="font-variation-settings:'wdth' 87, 'wght' 700"/>
+    <path d="m8 13.745-5.7466-3.9032m5.7466 3.9032 5.7466-3.9032m-5.7466-7.587v11.49" stroke="#fff" stroke-width="3.3627" style="font-variation-settings:'wdth' 87, 'wght' 700"/>
+    <path d="m8 13.745-5.7741-3.9032m5.7741 3.9032 5.7466-3.9032m-5.7466-7.587v11.49" stroke="#ff6cbb" stroke-width="1.7553" style="font-variation-settings:'wdth' 87, 'wght' 700"/>
+    </g>
+    </svg>""", 64
+    )

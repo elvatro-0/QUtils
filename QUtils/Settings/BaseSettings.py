@@ -9,7 +9,8 @@ from enum import Enum
 from dataclasses import dataclass
 from functools import wraps
 
-from QUtils.Internal.BaseWidgets import ColourWidget, SimpleLineEdit, simpleGridLayout, argMaker, simpleVLabelLayout
+from QUtils.Internal.BaseWidgets import ColourWidget, SimpleLineEdit, simpleGridLayout, argMaker, simpleVLabelLayout, simpleRasterCreationOptionsWidget, PushButton
+from .Profiler import *
 
 
 #========================================================================================================#
@@ -98,6 +99,7 @@ class Settings:
     settingsCanceled: pyqtBoundSignal | None = None
     settingssection: str | type | None = None
     CancelHook: Callable[[], None] | None = None
+    ApplyHook: Callable[[], None] | None = None
     settingsisUI = True
     instance = None
 
@@ -163,6 +165,8 @@ class Settings:
         settingsStaging.clear()
         for cls, value in list(stage.items()):
             cls.setting(value)
+            if cls.instanceValid() and cls.ApplyHook is not None:
+                cls.instance.ApplyHook()
 
     @staticmethod
     def cancelStage():
@@ -448,6 +452,115 @@ class BaseFloatBox(QWidget, BaseSettingsWidget):
         self.page.addWidget(self.spinbox)
 
         self.bind(self.spinbox.setValue, self.spinbox.valueChanged)
+
+class BaseRasterCreationOptions(simpleRasterCreationOptionsWidget):
+    settingstype = str
+    settingChanged = pyqtSignal(str)
+    settingStaged = pyqtSignal(str)
+    def __init__(self, parent = None):
+        self.addProfile_fromSettingsButton = PushButton() #pain
+        super().__init__(parent)
+        self.profiles_save = {}
+        self.addProfile(" ")
+        for name, table in RasterCreationOptionsProfiler.profile().items():
+            if name == " ": continue
+            self.addProfile(name, table)
+
+        from QUtils.Widgets import downAddArrow
+        self.addProfile_fromSettingsButton.setIcon(downAddArrow())
+        self.addProfile_fromSettingsButton.hide()
+        self.isProfileFromsettings = False
+        self.addProfile_fromSettingsButton.clicked.connect(self.addProfileFromSetting)
+        self.top.insertWidget(4, self.addProfile_fromSettingsButton)
+        self.profilebox.currentIndexChanged.connect(self.updateButtons)
+
+        self.top.addWidget(QLabel('<div style="font-size: 10pt;"><b>Creation Options</b></div>'))
+
+        self.bind(self.setCurrent, self.optionsChanged)
+
+        self.profiles_save = self.profiles.copy()
+
+    def setCurrent(self, table: str):
+        if table == self.getTable(): return None
+        for index, profiletable in enumerate(self.profiles.values()):
+            if self.tableToDict(table) == self.tableToDict(profiletable) and index != 0:
+                self.profilebox.setCurrentIndex(index)
+                return None
+        self.profilebox.setCurrentIndex(0)
+        self.setTable(table)
+        self.updateButtons()
+
+    def CancelHook(self):
+        self.profiles = self.profiles_save.copy()
+        for index,  nametable in enumerate(self.profiles_save.items()):
+            name, table = nametable
+            if index == 0: continue
+            self.profilebox.setCurrentIndex(index)
+            self.setTable(table)
+            RasterCreationOptionsProfiler[name] = table
+        self.setCurrent(self.setting())
+
+    def ApplyHook(self):
+        self.profiles_save = self.profiles.copy()
+
+    def setProfile(self, index, table):
+        if self._blocksetprofile: return None
+        super().setProfile(index, table)
+        RasterCreationOptionsProfiler.profile(self.profiles)
+
+    def addProfileFromSetting(self):
+        self.isProfileFromsettings = True
+        self._addProfileDialog()
+
+    def addProfile(self, name, table = ""):
+        addprofile = name not in self.profiles
+        super().addProfile(name, table)
+        if addprofile:
+            self.profiles_save[name] = self.profiles[name]
+            RasterCreationOptionsProfiler[name] = table
+
+    def deleteProfile(self, name):
+        super().deleteProfile(name)
+        RasterCreationOptionsProfiler.profile(self.profiles)
+        self.profiles_save.pop(name, None)
+
+    def addDialogFinished(self):
+        table = self.addAsStringDialog.text() if self._addasstringnew else ""
+        if self.addProfileDialog.text() in list(self.profiles.keys()) and self.isProfileFromsettings:
+            self.pushMessage("Profile Already Exists", 3000)
+        elif not self._mouseOverCloseDialog and self.addProfileDialog.text().strip():
+            if self.isProfileFromsettings:
+                table = self.getTable()
+                self.whipeTable()
+                self.profiles[self.getProfileName(0)] = ""
+            elif self._addasstringnew and self.addProfileDialog.text() not in self.profiles.keys():
+                self.addAsStringDialog.clear()
+            self.addProfile(self.addProfileDialog.text(), table)
+        self._addProfileDialog(True)
+        self._mouseOverCloseDialog = False
+        self._addasstringnew = False
+        self.isProfileFromsettings = False
+
+    def checkZeroIndex(self):
+        disable = bool(self.profilebox.currentIndex() == 0)
+        self.addProfile_fromSettingsButton.setVisible(disable and self.table.rowCount())
+        self.optionsaddbutton.setDisabled(disable)
+        self.optionsdeletebutton.setDisabled(disable)
+        self.deleteprofilebutton.setDisabled(disable)
+        self.updateButtons(disable)
+
+    def updateButtons(self):
+        disable = bool(self.profilebox.currentIndex() == 0)
+        self.addProfile_fromSettingsButton.setVisible(disable and self.table.rowCount())
+        self.optionsaddbutton.setDisabled(disable or not self.profiles)
+        self.optionsdeletebutton.setDisabled(disable or not self.profiles)
+        self.validatebutton.setDisabled(not self.profiles)
+        self.deleteprofilebutton.setDisabled(disable)
+        self.addAsString_ToCurrentButton.setDisabled(disable or not self.profiles or not self.addAsStringDialog.hasAcceptableInput())
+
+    @staticmethod
+    def tableToDict(table: str):
+        return dict(item.split("=", 1) for item in table.split("|") if item)
 
 #========================================================================================================#
 #---------------------------------------------FROM SETTINGS----------------------------------------------#
