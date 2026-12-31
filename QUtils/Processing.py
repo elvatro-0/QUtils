@@ -797,7 +797,7 @@ class VectorProcessing(BaseLayerProcesser):
     #-------------------------------------------------------#
     #>>>>>>>>>>>>    Layer Type Conversion    <<<<<<<<<<<<<<#
     #-------------------------------------------------------#
-    def Rasterise(self, field:str, burn:float = 0, use_Z:bool = False, units:int = 1, width:float = 30, height:float = 30, extent:str = None, nodata:float = FROM_SETTINGS[RasterProcessingSettings.NoData, default:-999], creation_options:str = None, data_type:int = 5, init:float = None, invert:bool = False, extra:str = '', output = "TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback, default:True]):
+    def Rasterise(self, field:str, burn:float = 0, use_Z:bool = False, units:int = 1, width:float = 30, height:float = 30, extent:str = None, nodata:float = FROM_SETTINGS[RasterProcessingSettings.NoData, default:-999], creation_options:str = FROM_SETTINGS[RasterProcessingSettings.CreationOptions, default:''], data_type:int = 5, init:float = None, invert:bool = False, extra:str = '', output = "TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback, default:True]):
         """
         GDAL rasterize Process \n
         :param field: Attribute field used to assign pixel values.
@@ -820,6 +820,7 @@ class VectorProcessing(BaseLayerProcesser):
         :return: RasterProcessing(FlexibleRasterLayer) Object
         """
         nodata |= FROM_SETTINGS
+        creation_options |= FROM_SETTINGS
         _return: RasterProcessing = self.setRETURN_CLS(RasterProcessing, 1).run(
                 "gdal:rasterize", {
                     'INPUT':"__self__",
@@ -1735,7 +1736,8 @@ class RasterProcessing(BaseLayerProcesser):
     #>>>>>>>>>>>>>>>    Native Processes    <<<<<<<<<<<<<<<<#
     #-------------------------------------------------------#
     NoData = RasterProcessingSettings.NoData
-    def ClipRasterByMaskLayer(self, mask:str, source_crs:QgsCoordinateReferenceSystem = None, target_crs:QgsCoordinateReferenceSystem = None, target_extent:str = None, nodata:float = FROM_SETTINGS[NoData, default:-999], alpha_band:bool = False, crop_to_cutline:bool = True, keep_resolution:bool = False, set_resolution:bool = False, x_resolution:float = None, y_resolution:float = None, multithreading:bool = False, creation_options:str = None, data_type:int = 0, extra='', output = "TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback, default:True]):
+    CreationOptions = RasterProcessingSettings.CreationOptions
+    def ClipRasterByMaskLayer(self, mask:str, source_crs:QgsCoordinateReferenceSystem = None, target_crs:QgsCoordinateReferenceSystem = None, target_extent:str = None, nodata:float = FROM_SETTINGS[NoData, default:-999], alpha_band:bool = False, crop_to_cutline:bool = True, keep_resolution:bool = False, set_resolution:bool = False, x_resolution:float = None, y_resolution:float = None, multithreading:bool = False, creation_options:str = FROM_SETTINGS[CreationOptions, default:''], data_type:int = 0, extra='', output = "TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback, default:True]):
         """
         GDAL Clip raster by mask layer process \n
         :param mask: Pointer string of the mask layer (vector or raster).
@@ -1756,6 +1758,7 @@ class RasterProcessing(BaseLayerProcesser):
         :return: RasterProcessing(FlexibleRasterLayer) object.
         """
         nodata |= FROM_SETTINGS
+        creation_options |= FROM_SETTINGS
         return self.run(
             "gdal:cliprasterbymasklayer", {
                 'INPUT': "__self__",
@@ -1778,7 +1781,7 @@ class RasterProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def ClipRasterByExtent(self, clipping_extent:str, override_crs:bool = False, nodata:float = FROM_SETTINGS[NoData, default:-999], creation_options:str = None, data_type:int = 0, extra='', output="TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback, default:True]):
+    def ClipRasterByExtent(self, clipping_extent:str, override_crs:bool = False, nodata:float = FROM_SETTINGS[NoData, default:-999], creation_options:str = FROM_SETTINGS[CreationOptions, default:''], data_type:int = 0, extra='', output="TEMPORARY_OUTPUT", printfeedback:bool=FROM_SETTINGS[PrintFeedback, default:True]):
         """
         GDAL Clip raster by extent process \n
         :param clipping_extent: Extent string "xmin,xmax,ymin,ymax" defining the output raster bounds.
@@ -1791,6 +1794,7 @@ class RasterProcessing(BaseLayerProcesser):
         :return: RasterProcessing(FlexibleRasterLayer) object.
         """
         nodata |= FROM_SETTINGS
+        creation_options |= FROM_SETTINGS
         return self.run(
             "gdal:cliprasterbyextent", {
                 'INPUT':"__self__",
@@ -1804,10 +1808,11 @@ class RasterProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def RasterCalc(self, layers: list, expression: str, extent: str | QgsRectangle = None, cell_size: float = None, crs: str | QgsCoordinateReferenceSystem = None, creation_options: str = None, output = 'TEMPORARY_OUTPUT', printfeedback:bool=FROM_SETTINGS[PrintFeedback, default:True]):
+    def RasterCalc(self, layers: list, expression: str, extent: str | QgsRectangle = None, cell_size: float = None, crs: str | QgsCoordinateReferenceSystem = None, creation_options: str = FROM_SETTINGS[CreationOptions, default:''], output = 'TEMPORARY_OUTPUT', printfeedback:bool=FROM_SETTINGS[PrintFeedback, default:True]):
         """
         Native Raster calculator process
         """
+        creation_options |= FROM_SETTINGS
         return self.run(
             "native:rastercalc", {
                 'LAYERS':layers,
@@ -1820,10 +1825,11 @@ class RasterProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def FillNoData(self, fill_value: float, band: int = 1, creation_options: str = None, output = 'TEMPORARY_OUTPUT', printfeedback:bool=FROM_SETTINGS[PrintFeedback, default:True]):
+    def FillNoData(self, fill_value: float, band: int = 1, creation_options: str = FROM_SETTINGS[CreationOptions, default:''], output = 'TEMPORARY_OUTPUT', printfeedback:bool=FROM_SETTINGS[PrintFeedback, default:True]):
         """
         Native Fill NoData cells process
         """
+        creation_options |= FROM_SETTINGS
         return self.run(
             "native:fillnodata", {
                 'INPUT':"__self__",
@@ -1834,11 +1840,12 @@ class RasterProcessing(BaseLayerProcesser):
             },
             printfeedback=printfeedback
         )
-    def Merge(self, input: str | list[str], nodata_input: float, nodata_output: float = FROM_SETTINGS[NoData, default:-999], pct: bool = False, separate: bool = False, creation_options: str = None, extra: str = '', data_type: int = 5, output = 'TEMPORARY_OUTPUT', printfeedback:bool=FROM_SETTINGS[PrintFeedback, default:True]):
+    def Merge(self, input: str | list[str], nodata_input: float, nodata_output: float = FROM_SETTINGS[NoData, default:-999], pct: bool = False, separate: bool = False, creation_options: str = FROM_SETTINGS[CreationOptions, default:''], extra: str = '', data_type: int = 5, output = 'TEMPORARY_OUTPUT', printfeedback:bool=FROM_SETTINGS[PrintFeedback, default:True]):
         """
         GDAL Merge process
         """
         nodata_output |= FROM_SETTINGS
+        creation_options |= FROM_SETTINGS
         input_list = ["__self__"]
         input_list.extend(input) if isinstance(input, list) else input_list.append(input)
         return self.run(
