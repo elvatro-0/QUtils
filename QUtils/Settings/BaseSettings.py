@@ -558,6 +558,16 @@ class BaseRasterCreationOptions(simpleRasterCreationOptionsWidget):
         self.deleteprofilebutton.setDisabled(disable)
         self.addAsString_ToCurrentButton.setDisabled(disable or not self.profiles or not self.addAsStringDialog.hasAcceptableInput())
 
+    def ResetFromProfiler(self):
+        self.profiles = {}
+        self.profiles_save = {}
+        self.profilebox.clear()
+        self.whipeTable()
+        self.addProfile(" ")
+        for name, table in RasterCreationOptionsProfiler.profile().items():
+            if name == " ": continue
+            self.addProfile(name, table)
+
     @staticmethod
     def tableToDict(table: str):
         return dict(item.split("=", 1) for item in table.split("|") if item)
